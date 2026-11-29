@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
@@ -10,6 +10,7 @@ import {
   Loader2,
   PackageOpen,
   RefreshCw,
+  RotateCcw,
   Search,
   ShieldCheck,
   SlidersHorizontal,
@@ -116,6 +117,20 @@ export function StoreCatalogClient({
   };
 
   const [showFilters, setShowFilters] = useState(false);
+
+  useEffect(() => {
+    if (!showFilters) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setShowFilters(false);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener("keydown", onKeyDown);
+    };
+  }, [showFilters]);
 
   const ceiling = useMemo(
     () => priceCeilingFromMax(meta?.maxPriceUsd),
@@ -330,7 +345,7 @@ export function StoreCatalogClient({
                 updateUrl(next);
               }}
               aria-label="Ordenar productos"
-              className="h-11 rounded-full border border-zinc-200 bg-white px-4 text-xs font-semibold text-zinc-800 transition focus:border-violet-500 focus:outline-none focus:ring-2 focus:ring-violet-500/20"
+              className="h-11 min-w-0 flex-1 rounded-full border border-zinc-200 bg-white px-4 text-xs font-semibold text-zinc-800 transition focus:border-violet-500 focus:outline-none focus:ring-2 focus:ring-violet-500/20 sm:flex-none"
             >
               {SORT_OPTIONS.map((opt) => (
                 <option key={opt.id} value={opt.id}>
@@ -341,9 +356,10 @@ export function StoreCatalogClient({
 
             <button
               type="button"
-              onClick={() => setShowFilters((v) => !v)}
+              onClick={() => setShowFilters(true)}
               aria-expanded={showFilters}
-              className={`inline-flex h-11 items-center gap-1.5 rounded-full border px-4 text-xs font-semibold transition ${
+              aria-haspopup="dialog"
+              className={`inline-flex h-11 shrink-0 items-center gap-1.5 rounded-full border px-4 text-xs font-semibold transition ${
                 showFilters || activeCount > 0
                   ? "border-violet-300 bg-violet-50 text-violet-800"
                   : "border-zinc-200 bg-white text-zinc-800 hover:bg-zinc-50"
@@ -360,11 +376,11 @@ export function StoreCatalogClient({
           </div>
         </div>
 
-        {/* Enlaces reales (<Link>) de categorías para SEO y navegación rápida */}
+        {/* Enlaces reales (<Link>) de categorías: visibles en escritorio/tablet; en móvil van en el sidebar de Filtros */}
         {categories.length > 0 && (
           <nav
             aria-label="Categorías de la tienda"
-            className="relative mt-4 flex flex-wrap items-center gap-2"
+            className="relative mt-4 hidden flex-wrap items-center gap-2 md:flex"
           >
             <Link
               href="/tienda"
@@ -419,106 +435,243 @@ export function StoreCatalogClient({
             </button>
           </nav>
         )}
+      </section>
 
-        {/* Panel desplegable de filtros avanzados */}
-        {showFilters && (
-          <div className="mt-4 grid gap-5 rounded-2xl border border-zinc-200 bg-zinc-50/80 p-4 sm:grid-cols-2 lg:grid-cols-3">
-            {!lockedCategory && (
-              <div>
-                <p className="text-xs font-bold uppercase tracking-wider text-zinc-700">
-                  Categorías (selección múltiple)
-                </p>
-                <div className="mt-2.5 flex flex-wrap gap-1.5">
-                  {categories.length === 0 ? (
-                    <p className="text-xs text-zinc-500">
-                      Sin categorías activas todavía.
-                    </p>
-                  ) : (
-                    categories.map((cat) => {
-                      const checked = filters.cats.includes(cat.slug);
-                      return (
-                        <button
-                          key={cat.apiId}
-                          type="button"
-                          onClick={() => toggleCategory(cat.slug)}
-                          className={`rounded-full px-3 py-1 text-xs font-semibold transition ${
-                            checked
-                              ? "bg-[#6018F8] text-white"
-                              : "border border-zinc-200 bg-white text-zinc-700 hover:border-violet-300"
-                          }`}
-                        >
-                          {cat.name}
-                        </button>
-                      );
-                    })
-                  )}
-                </div>
+      {/* Sidebar lateral de filtros (estilo NOVA MODA) */}
+      {showFilters && (
+        <div
+          className="fixed inset-0 z-[60] flex"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Filtros de la tienda"
+        >
+          <div
+            aria-hidden="true"
+            onClick={() => setShowFilters(false)}
+            className="fixed inset-0 bg-zinc-950/50 backdrop-blur-[2px]"
+          />
+
+          <aside className="relative z-10 flex h-full w-[88%] max-w-sm flex-col bg-white shadow-2xl">
+            <div className="flex items-center justify-between border-b border-zinc-200 px-5 py-4">
+              <div className="flex items-center gap-2">
+                <SlidersHorizontal className="h-4 w-4 text-[#6018F8]" />
+                <h2 className="text-sm font-bold text-zinc-950">Filtros</h2>
+                {activeCount > 0 && (
+                  <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-[#6018F8] px-1.5 text-[10px] font-bold text-white">
+                    {activeCount}
+                  </span>
+                )}
               </div>
-            )}
-
-            <div>
-              <div className="flex items-center justify-between gap-2">
-                <label
-                  htmlFor="max-price-range"
-                  className="text-xs font-bold uppercase tracking-wider text-zinc-700"
-                >
-                  Precio máximo
-                </label>
-                <span className="text-xs font-semibold text-violet-700 tabular-nums">
-                  {filters.maxPrice > 0
-                    ? `Hasta ${formatPrice(filters.maxPrice)}`
-                    : "Sin límite"}
-                </span>
-              </div>
-              <input
-                id="max-price-range"
-                type="range"
-                min={0}
-                max={ceiling}
-                step={Math.max(5, Math.round(ceiling / 40))}
-                value={filters.maxPrice}
-                onChange={(e) =>
-                  setFilters((prev) => ({
-                    ...prev,
-                    maxPrice: Number(e.target.value),
-                  }))
-                }
-                className="mt-3 w-full accent-[#6018F8]"
-              />
-              <div className="mt-1 flex justify-between text-[11px] text-zinc-500 tabular-nums">
-                <span>Sin límite</span>
-                <span>{formatPrice(ceiling)}</span>
-              </div>
-            </div>
-
-            <div className="flex flex-col justify-between gap-3">
-              <label className="flex cursor-pointer items-center justify-between rounded-xl border border-zinc-200 bg-white px-3.5 py-2.5 text-xs font-semibold text-zinc-800">
-                <span className="inline-flex items-center gap-2">
-                  <Tag className="h-3.5 w-3.5 text-rose-600" />
-                  Mostrar solo productos en oferta
-                </span>
-                <input
-                  type="checkbox"
-                  checked={filters.onlyOffers}
-                  onChange={toggleOffers}
-                  className="h-4 w-4 rounded accent-[#6018F8]"
-                />
-              </label>
-
-              {hasAnyFilter && (
+              <div className="flex items-center gap-2">
+                {hasAnyFilter && (
+                  <button
+                    type="button"
+                    onClick={resetFilters}
+                    className="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-semibold text-zinc-500 transition hover:bg-zinc-100 hover:text-zinc-900"
+                  >
+                    <RotateCcw className="h-3 w-3" />
+                    Limpiar
+                  </button>
+                )}
                 <button
                   type="button"
-                  onClick={resetFilters}
-                  className="inline-flex items-center justify-center gap-1.5 rounded-full border border-zinc-300 bg-white px-4 py-2 text-xs font-semibold text-zinc-800 transition hover:bg-zinc-100"
+                  onClick={() => setShowFilters(false)}
+                  aria-label="Cerrar filtros"
+                  className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-zinc-200 text-zinc-600 transition hover:bg-zinc-100 hover:text-zinc-950"
                 >
-                  <X className="h-3.5 w-3.5" />
-                  Limpiar todos los filtros
+                  <X className="h-4 w-4" />
                 </button>
-              )}
+              </div>
             </div>
-          </div>
-        )}
-      </section>
+
+            <div className="flex-1 space-y-6 overflow-y-auto px-5 py-5">
+              {/* Categorías */}
+              {categories.length > 0 && (
+                <div>
+                  <p className="mb-2.5 text-xs font-bold uppercase tracking-[0.14em] text-zinc-500">
+                    Categoría
+                  </p>
+                  {lockedCategory ? (
+                    <div className="flex flex-wrap gap-2">
+                      <Link
+                        href="/tienda"
+                        onClick={() => setShowFilters(false)}
+                        className="rounded-full border border-zinc-200 bg-white px-3.5 py-1.5 text-xs font-semibold text-zinc-700 transition hover:border-violet-300 hover:bg-violet-50 hover:text-violet-800"
+                      >
+                        Todo
+                      </Link>
+                      {categories.map((cat) => {
+                        const selected = lockedCategory === cat.slug;
+                        return (
+                          <Link
+                            key={cat.apiId}
+                            href={`/tienda/categoria/${encodeURIComponent(cat.slug)}`}
+                            onClick={() => setShowFilters(false)}
+                            className={`rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${
+                              selected
+                                ? "bg-[#6018F8] text-white shadow-xs shadow-violet-600/25"
+                                : "border border-zinc-200 bg-white text-zinc-700 hover:border-violet-300 hover:bg-violet-50 hover:text-violet-800"
+                            }`}
+                          >
+                            {cat.name}
+                          </Link>
+                        );
+                      })}
+                    </div>
+                  ) : (
+                    <div className="flex flex-wrap gap-2">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const next: FilterState = { ...filters, cats: [] };
+                          setFilters(next);
+                          updateUrl(next);
+                        }}
+                        aria-pressed={filters.cats.length === 0}
+                        className={`rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${
+                          filters.cats.length === 0
+                            ? "bg-zinc-950 text-white shadow-xs"
+                            : "border border-zinc-200 bg-white text-zinc-700 hover:border-violet-300"
+                        }`}
+                      >
+                        Todo
+                      </button>
+                      {categories.map((cat) => {
+                        const checked = filters.cats.includes(cat.slug);
+                        return (
+                          <button
+                            key={cat.apiId}
+                            type="button"
+                            onClick={() => toggleCategory(cat.slug)}
+                            aria-pressed={checked}
+                            className={`rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${
+                              checked
+                                ? "bg-[#6018F8] text-white shadow-xs shadow-violet-600/25"
+                                : "border border-zinc-200 bg-white text-zinc-700 hover:border-violet-300 hover:bg-violet-50 hover:text-violet-800"
+                            }`}
+                          >
+                            {cat.name}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {/* Precio máximo */}
+              <div>
+                <div className="mb-2.5 flex items-center justify-between gap-2">
+                  <label
+                    htmlFor="sidebar-max-price-range"
+                    className="text-xs font-bold uppercase tracking-[0.14em] text-zinc-500"
+                  >
+                    Precio máximo
+                  </label>
+                  <span className="text-xs font-semibold text-violet-700 tabular-nums">
+                    {filters.maxPrice > 0
+                      ? `Hasta ${formatPrice(filters.maxPrice)}`
+                      : "Sin límite"}
+                  </span>
+                </div>
+                <input
+                  id="sidebar-max-price-range"
+                  type="range"
+                  min={0}
+                  max={ceiling}
+                  step={Math.max(5, Math.round(ceiling / 40))}
+                  value={filters.maxPrice}
+                  onChange={(e) =>
+                    setFilters((prev) => ({
+                      ...prev,
+                      maxPrice: Number(e.target.value),
+                    }))
+                  }
+                  className="w-full accent-[#6018F8]"
+                />
+                <div className="mt-1 flex justify-between text-[11px] text-zinc-500 tabular-nums">
+                  <span>Sin límite</span>
+                  <span>{formatPrice(ceiling)}</span>
+                </div>
+              </div>
+
+              {/* Otros */}
+              <div>
+                <p className="mb-2.5 text-xs font-bold uppercase tracking-[0.14em] text-zinc-500">
+                  Otros
+                </p>
+                <div className="space-y-2.5">
+                  <label className="flex cursor-pointer items-center justify-between rounded-xl border border-zinc-200 bg-zinc-50/70 px-3.5 py-2.5 text-xs font-semibold text-zinc-800">
+                    <span className="inline-flex items-center gap-2">
+                      <Tag className="h-3.5 w-3.5 text-rose-600" />
+                      Solo ofertas
+                    </span>
+                    <input
+                      type="checkbox"
+                      checked={filters.onlyOffers}
+                      onChange={toggleOffers}
+                      className="h-4 w-4 rounded accent-rose-600"
+                    />
+                  </label>
+                  <label className="flex cursor-pointer items-center justify-between rounded-xl border border-zinc-200 bg-zinc-50/70 px-3.5 py-2.5 text-xs font-semibold text-zinc-800">
+                    <span className="inline-flex items-center gap-2">
+                      <Handshake className="h-3.5 w-3.5 text-emerald-600" />
+                      Con comisión de afiliados
+                    </span>
+                    <input
+                      type="checkbox"
+                      checked={filters.onlyAffiliates}
+                      onChange={toggleAffiliates}
+                      className="h-4 w-4 rounded accent-emerald-600"
+                    />
+                  </label>
+                </div>
+              </div>
+
+              {/* Ordenar por */}
+              <div>
+                <label
+                  htmlFor="sidebar-sort-select"
+                  className="mb-2.5 block text-xs font-bold uppercase tracking-[0.14em] text-zinc-500"
+                >
+                  Ordenar por
+                </label>
+                <select
+                  id="sidebar-sort-select"
+                  value={filters.sort}
+                  onChange={(e) => {
+                    const next: FilterState = {
+                      ...filters,
+                      sort: parseSort(e.target.value),
+                    };
+                    setFilters(next);
+                    updateUrl(next);
+                  }}
+                  className="h-10 w-full rounded-full border border-zinc-200 bg-white px-4 text-xs font-semibold text-zinc-800 transition focus:border-violet-500 focus:outline-none focus:ring-2 focus:ring-violet-500/20"
+                >
+                  {SORT_OPTIONS.map((opt) => (
+                    <option key={opt.id} value={opt.id}>
+                      {opt.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+
+            <div className="border-t border-zinc-200 bg-white px-5 py-4">
+              <button
+                type="button"
+                onClick={() => setShowFilters(false)}
+                className="inline-flex h-11 w-full items-center justify-center rounded-full bg-[#6018F8] px-5 text-sm font-semibold text-white shadow-sm shadow-violet-600/25 transition hover:bg-[#5010E8]"
+              >
+                {typeof visibleTotalItems === "number"
+                  ? `Ver ${visibleTotalItems} ${visibleTotalItems === 1 ? "producto" : "productos"}`
+                  : "Ver resultados"}
+              </button>
+            </div>
+          </aside>
+        </div>
+      )}
 
       {/* Resumen de resultados */}
       <div
