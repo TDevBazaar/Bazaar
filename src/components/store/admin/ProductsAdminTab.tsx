@@ -5,22 +5,20 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import {
   ArrowUpCircle,
   Clock,
-  Eye,
-  EyeOff,
-  FileText,
   Handshake,
   ImageDown,
   Loader2,
   Pencil,
   Plus,
   RefreshCw,
+  RotateCcw,
   Search,
   Share2,
   ShieldAlert,
-  ShieldCheck,
   SlidersHorizontal,
   Sparkles,
-  Truck,
+  Store,
+  Trash2,
   Upload,
   X,
 } from "lucide-react";
@@ -31,6 +29,7 @@ import {
   ZoomableThumb,
   type PreviewImageData,
 } from "@/components/store/ImagePreviewModal";
+import { LazyImage } from "@/components/store/LazyImage";
 import { PaginationControls } from "@/components/store/PaginationControls";
 import { ShareModal } from "@/components/store/ShareModal";
 import {
@@ -128,7 +127,7 @@ interface ProductsAdminTabProps {
   storageFolder: string;
   refreshTick: number;
   onMutated: () => void;
-  onTotalUpdated: (total: number) => void;
+  onTotalUpdated?: (total: number) => void;
   onImagesDiscovered: (entries: Record<string, string>) => void;
   onPreviewImage: (image: PreviewImageData) => void;
   onSharePublication?: (selectedIds?: string[]) => void;
@@ -166,24 +165,39 @@ function parseStrictNonNegativeNumber(raw: string): number | null {
 function getRenewalStatus(
   p: ApiProduct,
   nowMs: number
-): { canRenew: boolean; label: string } {
+): { canRenew: boolean; label: string; shortLabel: string } {
   if (!p.isActive || p.moderated_at) {
-    return { canRenew: false, label: "No renovable" };
+    return {
+      canRenew: false,
+      label: p.moderated_at ? "Retirado por moderación" : "Producto oculto",
+      shortLabel: p.moderated_at ? "Retirado" : "Oculto",
+    };
   }
   const nextRaw = p.next_renewable_at;
   if (!nextRaw) {
-    return { canRenew: Boolean(p.can_renew), label: "Listo para renovar" };
+    const canRenew = Boolean(p.can_renew);
+    return {
+      canRenew,
+      label: canRenew ? "Listo para renovar" : "Recién publicado",
+      shortLabel: canRenew ? "Renovar" : "24h",
+    };
   }
   const nextMs = new Date(nextRaw).getTime();
   if (!Number.isFinite(nextMs) || nextMs <= nowMs) {
-    return { canRenew: true, label: "Listo para renovar" };
+    return {
+      canRenew: true,
+      label: "Listo para renovar",
+      shortLabel: "Renovar",
+    };
   }
   const diffMin = Math.max(1, Math.ceil((nextMs - nowMs) / 60000));
   const hours = Math.floor(diffMin / 60);
   const mins = diffMin % 60;
+  const remaining = hours > 0 ? `${hours}h ${mins}m` : `${mins}m`;
   return {
     canRenew: false,
-    label: hours > 0 ? `Disponible en ${hours}h ${mins}m` : `Disponible en ${mins}m`,
+    label: `Disponible en ${remaining}`,
+    shortLabel: remaining,
   };
 }
 
@@ -317,7 +331,7 @@ export function ProductsAdminTab({
         );
         setTotalItems(res.totalItems);
         setTotalPages(safePages);
-        if (!hasFilters) onTotalUpdated(res.totalItems);
+        if (!hasFilters) onTotalUpdated?.(res.totalItems);
         const imgs: Record<string, string> = {};
         for (const p of res.items) {
           if (p.primary_image) imgs[p.id] = p.primary_image;
@@ -749,7 +763,24 @@ export function ProductsAdminTab({
     try {
       if (p.isActive) {
         await deactivateProduct(token, p.id);
-        toast.info(`“${p.name}” oculto de la tienda`);
+        toast.info(`“${p.name}” eliminado de la tienda`, {
+          description: "Quedó oculto y puedes restaurarlo cuando quieras.",
+          action: {
+            label: "Deshacer",
+            onClick: () => {
+              void updateProduct(
+                token,
+                p.id,
+                buildProductPayloadFromApi(p, { isActive: true })
+              )
+                .then(() => {
+                  toast.success(`“${p.name}” restaurado en la tienda`);
+                  onMutated();
+                })
+                .catch((err) => toast.error(errorMessage(err)));
+            },
+          },
+        });
       } else {
         await updateProduct(
           token,
@@ -1106,7 +1137,7 @@ export function ProductsAdminTab({
           </button>
         </div>
       ) : (
-        <ul className="space-y-2.5">
+        <div className="grid grid-cols-2 gap-3.5 sm:gap-5 md:grid-cols-3 lg:grid-cols-4">
           {products.map((p) => {
             const effectivePrice = p.price_usd ?? 0;
             const origPrice = p.original_price_usd ?? effectivePrice;
@@ -1122,212 +1153,266 @@ export function ProductsAdminTab({
             const commLabel = p.allow_affiliates
               ? formatCommissionText(
                   p.affiliate_commission_type,
-                  p.affiliate_commission_value,
-                  effectivePrice > 0 ? effectivePrice : undefined
+                  p.affiliate_commission_value
                 )
               : null;
+            const canShare = p.isActive && !p.moderated_at;
+            const cannotRestore =
+              !isSuperAdmin && !p.isActive && Boolean(p.moderated_at);
 
             return (
-              <li
+              <article
                 key={p.id}
-                className={`flex flex-col gap-3 rounded-2xl border bg-white p-3.5 transition sm:flex-row sm:items-center ${
+                className={`group flex flex-col overflow-hidden rounded-2xl border bg-white shadow-2xs transition-all duration-300 ${
                   p.moderated_at && !p.isActive
                     ? "border-rose-200 bg-rose-50/40"
                     : p.isActive
                       ? isSelected
-                        ? "border-emerald-400 ring-1 ring-emerald-400/40"
-                        : "border-zinc-200"
-                      : "border-zinc-200/70 bg-zinc-50/80 opacity-75"
+                        ? "border-emerald-500 ring-2 ring-emerald-500/25"
+                        : "border-zinc-200/90 hover:-translate-y-0.5 hover:border-violet-300 hover:shadow-lg hover:shadow-violet-900/10"
+                      : "border-zinc-200/70 bg-zinc-50/60 opacity-80"
                 }`}
               >
-                <div className="flex min-w-0 flex-1 items-center gap-3">
-                  {p.isActive && !p.moderated_at && (
-                    <input
-                      type="checkbox"
-                      checked={isSelected}
-                      onChange={() => toggleSelectProduct(p.id)}
-                      aria-label={`Seleccionar ${p.name} para compartir o renovar`}
+                {/* Imagen estilo catálogo Deve Tienda (4:3) */}
+                <div className="relative aspect-[4/3] w-full overflow-hidden border-b border-zinc-100 bg-zinc-50">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      p.primary_image &&
+                      onPreviewImage({ src: p.primary_image, alt: p.name })
+                    }
+                    aria-label={`Ampliar foto de ${p.name}`}
+                    className="block h-full w-full text-left focus-visible:outline-none"
+                  >
+                    {p.primary_image ? (
+                      <LazyImage
+                        src={p.primary_image}
+                        alt={p.name}
+                        sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 25vw"
+                        wrapperClassName="h-full w-full"
+                        className="transition-transform duration-500 group-hover:scale-105"
+                      />
+                    ) : (
+                      <span className="flex h-full w-full items-center justify-center text-xs font-semibold text-zinc-400">
+                        Sin foto
+                      </span>
+                    )}
+                  </button>
+
+                  {/* Badges superiores izquierda */}
+                  <div className="pointer-events-none absolute left-2.5 top-2.5 right-10 flex flex-wrap items-center gap-1">
+                    {!p.isActive && (
+                      <span
+                        className={`rounded-full px-2 py-0.5 text-[10px] font-bold shadow-xs ${
+                          p.moderated_at
+                            ? "bg-rose-600 text-white"
+                            : "bg-zinc-900/85 text-white"
+                        }`}
+                      >
+                        {p.moderated_at ? "Retirado" : "Oculto"}
+                      </span>
+                    )}
+                    {hasDiscount ? (
+                      <span className="rounded-full bg-rose-600 px-2 py-0.5 text-[10px] font-bold text-white shadow-xs tabular-nums">
+                        -{Math.round(p.discount_percent!)}%
+                      </span>
+                    ) : p.oferta ? (
+                      <span className="rounded-full bg-rose-600 px-2 py-0.5 text-[10px] font-bold text-white shadow-xs">
+                        Oferta
+                      </span>
+                    ) : null}
+                    {(p.top_ventas || p.top_rank !== null) && (
+                      <span className="inline-flex items-center gap-0.5 rounded-full bg-zinc-950/85 px-2 py-0.5 text-[10px] font-semibold text-white backdrop-blur-xs">
+                        <Sparkles className="h-2.5 w-2.5 text-violet-300" />
+                        Top
+                      </span>
+                    )}
+                    {commLabel && (
+                      <span className="inline-flex items-center gap-0.5 rounded-full bg-emerald-600/95 px-2 py-0.5 text-[10px] font-bold text-white shadow-xs">
+                        <Handshake className="h-2.5 w-2.5" />
+                        {commLabel}
+                      </span>
+                    )}
+                  </div>
+
+                  {/* Selector de publicación / renovación masiva */}
+                  {canShare && (
+                    <label
                       title={
                         renewal.canRenew
-                          ? "Seleccionar para compartir en publicación o renovar"
-                          : `Seleccionar para compartir en publicación (${renewal.label})`
+                          ? "Seleccionar para compartir o renovar"
+                          : `Seleccionar para compartir (${renewal.label})`
                       }
-                      className="h-4 w-4 shrink-0 accent-[#6018F8]"
-                    />
+                      className="absolute right-2.5 top-2.5 inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-full border border-zinc-200/80 bg-white/90 shadow-xs backdrop-blur-xs transition hover:scale-105"
+                    >
+                      <input
+                        type="checkbox"
+                        checked={isSelected}
+                        onChange={() => toggleSelectProduct(p.id)}
+                        aria-label={`Seleccionar ${p.name}`}
+                        className="h-3.5 w-3.5 cursor-pointer accent-[#6018F8]"
+                      />
+                    </label>
                   )}
-                  <ZoomableThumb
-                    src={p.primary_image}
-                    alt={p.name}
-                    onPreview={onPreviewImage}
-                    className="h-14 w-14 rounded-xl"
-                  />
-                  <div className="min-w-0 flex-1">
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      <span className="text-[11px] font-bold uppercase tracking-wider text-violet-700">
-                        {p.category}
-                      </span>
-                      {!p.isActive && (
-                        <span
-                          className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
-                            p.moderated_at
-                              ? "bg-rose-100 text-rose-700"
-                              : "bg-zinc-200 text-zinc-700"
-                          }`}
-                        >
-                          {p.moderated_at ? "Retirado por moderación" : "Oculto"}
-                        </span>
-                      )}
-                      {p.isActive && !p.moderated_at && (
-                        <span
-                          className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold ${
-                            renewal.canRenew
-                              ? "bg-emerald-100 text-emerald-800"
-                              : "bg-amber-50 text-amber-800"
-                          }`}
-                        >
-                          <Clock className="h-2.5 w-2.5" />
-                          {renewal.label}
-                        </span>
-                      )}
-                      {commLabel && (
-                        <span className="inline-flex items-center gap-1 rounded-full bg-violet-100 px-2 py-0.5 text-[10px] font-bold text-violet-800">
-                          <Handshake className="h-2.5 w-2.5" />
-                          Afiliados: {commLabel}
-                        </span>
-                      )}
-                      {hasDiscount ? (
-                        <span className="rounded-full bg-rose-100 px-2 py-0.5 text-[10px] font-bold text-rose-700">
-                          -{Math.round(p.discount_percent!)}%
-                        </span>
-                      ) : p.oferta ? (
-                        <span className="rounded-full bg-rose-100 px-2 py-0.5 text-[10px] font-bold text-rose-700">
-                          Oferta
-                        </span>
-                      ) : null}
-                      {(p.top_ventas || p.top_rank !== null) && (
-                        <span className="inline-flex items-center gap-0.5 rounded-full bg-zinc-900 px-2 py-0.5 text-[10px] font-bold text-white">
-                          <Sparkles className="h-2.5 w-2.5 text-violet-300" />
-                          Top
-                        </span>
-                      )}
-                    </div>
-                    <p className="mt-0.5 truncate text-sm font-bold text-zinc-950">
-                      {p.name}
-                    </p>
-                    <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[11px] text-zinc-500">
-                      <span>
-                        {[p.brand, p.model].filter(Boolean).join(" · ")}
-                      </span>
-                      {isSuperAdmin && p.owner && (
-                        <span className="rounded bg-zinc-100 px-1.5 py-0.5 font-semibold text-zinc-700">
-                          Vendedor: {p.owner.displayName}
-                        </span>
-                      )}
-                      {(p.renew_count ?? 0) > 0 && (
-                        <span>· Renovado {p.renew_count}×</span>
-                      )}
-                      {p.garantia && (
-                        <span className="inline-flex items-center gap-0.5 rounded bg-emerald-50 px-1.5 py-0.5 font-semibold text-emerald-800">
-                          <ShieldCheck className="h-3 w-3" /> Garantía
-                        </span>
-                      )}
-                      {p.transporte && (
-                        <span className="inline-flex items-center gap-0.5 rounded bg-violet-50 px-1.5 py-0.5 font-semibold text-violet-800">
-                          <Truck className="h-3 w-3" /> Transporte
-                        </span>
-                      )}
-                      {p.factura && (
-                        <span className="inline-flex items-center gap-0.5 rounded bg-zinc-100 px-1.5 py-0.5 font-semibold text-zinc-700">
-                          <FileText className="h-3 w-3" /> Factura
-                        </span>
-                      )}
-                    </div>
-                    {p.moderation_reason && (
-                      <p className="mt-1 inline-flex items-center gap-1 text-[11px] font-semibold text-rose-700">
-                        <ShieldAlert className="h-3 w-3 shrink-0" />
-                        Motivo: {p.moderation_reason}
-                      </p>
-                    )}
-                  </div>
-                </div>
 
-                <div className="flex items-center justify-between gap-3 border-t border-zinc-100 pt-2.5 sm:justify-end sm:border-t-0 sm:pt-0">
-                  <div className="text-left sm:text-right">
-                    <p
-                      className={`text-sm font-bold tabular-nums ${
-                        hasDiscount ? "text-rose-600" : "text-zinc-950"
+                  {/* Chip inferior de estado de renovación 24h */}
+                  {canShare && (
+                    <span
+                      className={`pointer-events-none absolute bottom-2.5 left-2.5 inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold shadow-xs backdrop-blur-xs ${
+                        renewal.canRenew
+                          ? "bg-emerald-600/95 text-white"
+                          : "bg-zinc-950/75 text-white"
                       }`}
                     >
-                      {formatPriceLabel(effectivePrice)}
+                      <Clock className="h-2.5 w-2.5" />
+                      {renewal.canRenew ? "Listo para renovar" : renewal.shortLabel}
+                    </span>
+                  )}
+                </div>
+
+                {/* Cuerpo estilo catálogo */}
+                <div className="flex flex-1 flex-col justify-between p-3 sm:p-3.5">
+                  <div>
+                    <div className="flex items-center justify-between gap-1.5">
+                      <span className="truncate text-[10.5px] font-bold uppercase tracking-wider text-violet-700">
+                        {p.category}
+                      </span>
+                      {p.brand && (
+                        <span className="truncate text-[10.5px] font-medium text-zinc-500">
+                          {p.brand}
+                        </span>
+                      )}
+                    </div>
+
+                    <p className="mt-1 line-clamp-2 font-display text-xs font-bold leading-snug text-zinc-950 sm:text-sm">
+                      {p.name}
                     </p>
-                    {hasDiscount && (
-                      <p className="text-[11px] text-zinc-400 line-through tabular-nums">
-                        {formatPrice(origPrice)}
+
+                    {isSuperAdmin && p.owner && (
+                      <p className="mt-1 inline-flex max-w-full items-center gap-1 text-[10.5px] font-medium text-zinc-500">
+                        <Store className="h-3 w-3 shrink-0 text-zinc-400" />
+                        <span className="truncate">{p.owner.displayName}</span>
                       </p>
                     )}
+
+                    {p.moderation_reason && (
+                      <p className="mt-1.5 inline-flex items-start gap-1 rounded-lg bg-rose-50 px-2 py-1 text-[10.5px] font-semibold text-rose-700">
+                        <ShieldAlert className="mt-0.5 h-3 w-3 shrink-0" />
+                        <span className="line-clamp-2">{p.moderation_reason}</span>
+                      </p>
+                    )}
+
+                    <div className="mt-2 flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5">
+                      <span
+                        className={`font-display text-sm font-bold tabular-nums sm:text-[15px] ${
+                          hasDiscount
+                            ? "text-rose-600"
+                            : effectivePrice > 0
+                              ? "text-zinc-950"
+                              : "text-violet-700"
+                        }`}
+                      >
+                        {formatPriceLabel(effectivePrice)}
+                      </span>
+                      {hasDiscount && (
+                        <span className="text-[11px] text-zinc-400 line-through tabular-nums">
+                          {formatPrice(origPrice)}
+                        </span>
+                      )}
+                    </div>
                   </div>
 
-                  <div className="flex items-center gap-1.5">
-                    {renewal.canRenew && (
-                      <button
-                        type="button"
-                        onClick={() => void handleRenew("selected", [p.id])}
-                        disabled={Boolean(renewingMode) || isSuspended}
-                        title="Subir este anuncio arriba (disponible cada 24h)"
-                        className="inline-flex h-9 items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-3 text-xs font-semibold text-emerald-800 transition hover:bg-emerald-100 disabled:opacity-50"
-                      >
-                        {renewingMode === p.id ? (
-                          <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                        ) : (
-                          <ArrowUpCircle className="h-3.5 w-3.5" />
-                        )}
-                        Renovar
-                      </button>
-                    )}
-                    {p.isActive && !p.moderated_at && (
-                      <button
-                        type="button"
-                        onClick={() => setSharingProduct(p)}
-                        title="Compartir producto por WhatsApp o Facebook"
-                        className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-violet-200 bg-violet-50 text-violet-700 transition hover:bg-violet-100"
-                      >
-                        <Share2 className="h-3.5 w-3.5" />
-                      </button>
-                    )}
+                  {/* Acciones de administración: Renovar · Editar · Compartir · Eliminar */}
+                  <div className="mt-3 grid grid-cols-2 gap-1.5 border-t border-zinc-100 pt-2.5">
+                    <button
+                      type="button"
+                      onClick={() => void handleRenew("selected", [p.id])}
+                      disabled={
+                        !renewal.canRenew || Boolean(renewingMode) || isSuspended
+                      }
+                      title={
+                        renewal.canRenew
+                          ? "Subir este anuncio arriba (cada 24h)"
+                          : renewal.label
+                      }
+                      className={`inline-flex h-8 items-center justify-center gap-1 rounded-xl px-2 text-[11px] font-semibold transition ${
+                        renewal.canRenew && !isSuspended
+                          ? "border border-emerald-200 bg-emerald-50 text-emerald-800 hover:bg-emerald-100"
+                          : "border border-zinc-200 bg-zinc-50 text-zinc-500 opacity-65"
+                      }`}
+                    >
+                      {renewingMode === p.id ? (
+                        <Loader2 className="h-3 w-3 shrink-0 animate-spin" />
+                      ) : renewal.canRenew ? (
+                        <ArrowUpCircle className="h-3 w-3 shrink-0" />
+                      ) : (
+                        <Clock className="h-3 w-3 shrink-0" />
+                      )}
+                      <span className="truncate">{renewal.shortLabel}</span>
+                    </button>
+
                     <button
                       type="button"
                       onClick={() => openEdit(p)}
                       disabled={isSuspended}
-                      className="inline-flex h-9 items-center gap-1 rounded-full border border-zinc-200 bg-white px-3 text-xs font-semibold text-zinc-800 transition hover:border-violet-300 hover:bg-violet-50 hover:text-violet-800 disabled:opacity-50"
+                      title="Editar producto"
+                      className="inline-flex h-8 items-center justify-center gap-1 rounded-xl border border-zinc-200 bg-white px-2 text-[11px] font-semibold text-zinc-800 transition hover:border-violet-300 hover:bg-violet-50 hover:text-violet-800 disabled:opacity-50"
                     >
-                      <Pencil className="h-3.5 w-3.5" />
-                      Editar
+                      <Pencil className="h-3 w-3 shrink-0" />
+                      <span className="truncate">Editar</span>
                     </button>
+
+                    <button
+                      type="button"
+                      onClick={() => setSharingProduct(p)}
+                      disabled={!canShare}
+                      title={
+                        canShare
+                          ? "Compartir por WhatsApp o Facebook"
+                          : "Activa el producto para poder compartirlo"
+                      }
+                      className="inline-flex h-8 items-center justify-center gap-1 rounded-xl border border-violet-200 bg-violet-50 px-2 text-[11px] font-semibold text-violet-800 transition hover:bg-violet-100 disabled:opacity-45"
+                    >
+                      <Share2 className="h-3 w-3 shrink-0" />
+                      <span className="truncate">Compartir</span>
+                    </button>
+
                     <button
                       type="button"
                       onClick={() => void handleToggleActive(p)}
                       disabled={
-                        togglingId === p.id ||
-                        isSuspended ||
-                        (!isSuperAdmin && !p.isActive && Boolean(p.moderated_at))
+                        togglingId === p.id || isSuspended || cannotRestore
                       }
-                      title={p.isActive ? "Ocultar de la tienda" : "Mostrar en la tienda"}
-                      className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-zinc-200 bg-white text-zinc-600 transition hover:bg-zinc-100 disabled:opacity-40"
+                      title={
+                        p.isActive
+                          ? "Eliminar / ocultar de la tienda"
+                          : cannotRestore
+                            ? "Retirado por moderación"
+                            : "Restaurar en la tienda"
+                      }
+                      className={`inline-flex h-8 items-center justify-center gap-1 rounded-xl border px-2 text-[11px] font-semibold transition disabled:opacity-40 ${
+                        p.isActive
+                          ? "border-rose-200 bg-rose-50/70 text-rose-700 hover:bg-rose-100"
+                          : "border-emerald-200 bg-emerald-50 text-emerald-800 hover:bg-emerald-100"
+                      }`}
                     >
                       {togglingId === p.id ? (
-                        <Loader2 className="h-4 w-4 animate-spin" />
+                        <Loader2 className="h-3 w-3 shrink-0 animate-spin" />
                       ) : p.isActive ? (
-                        <EyeOff className="h-4 w-4" />
+                        <Trash2 className="h-3 w-3 shrink-0" />
                       ) : (
-                        <Eye className="h-4 w-4 text-emerald-700" />
+                        <RotateCcw className="h-3 w-3 shrink-0" />
                       )}
+                      <span className="truncate">
+                        {p.isActive ? "Eliminar" : "Restaurar"}
+                      </span>
                     </button>
                   </div>
                 </div>
-              </li>
+              </article>
             );
           })}
-        </ul>
+        </div>
       )}
 
       <PaginationControls

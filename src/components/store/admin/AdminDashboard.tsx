@@ -38,6 +38,8 @@ import {
 } from "@/components/store/ImagePreviewModal";
 import {
   fetchAdminCategories,
+  fetchAdminProducts,
+  fetchOrderMetrics,
   fetchUnreadNotificationCount,
   isProfileComplete,
   registerCurrentSeller,
@@ -149,9 +151,9 @@ export function AdminDashboard() {
   const [activeProductsCount, setActiveProductsCount] = useState<number | null>(
     null
   );
-  const [totalProductsCount, setTotalProductsCount] = useState<number | null>(
-    null
-  );
+  const [ownVisibleProductsCount, setOwnVisibleProductsCount] = useState<
+    number | null
+  >(null);
   const [metricsSummary, setMetricsSummary] = useState<OrderMetrics | null>(
     null
   );
@@ -302,7 +304,7 @@ export function AdminDashboard() {
     };
   }, [token, session, profileFetchKey]);
 
-  // 2. Carga categorías según el rol (admin usa categories/admin, seller usa categories público)
+  // 2. Carga categorías, métricas abiertas y conteo de productos visibles para badges
   useEffect(() => {
     if (!token || !sellerProfile) return;
     let active = true;
@@ -314,11 +316,24 @@ export function AdminDashboard() {
         ? fetchAdminCategories(token)
         : fetchStoreCategoriesRaw(controller.signal),
       fetchCatalogMeta(controller.signal),
+      fetchOrderMetrics(token, { signal: controller.signal }).catch(() => null),
+      sellerProfile.role !== "admin"
+        ? fetchAdminProducts(token, {
+            visibility: "visible",
+            page: 1,
+            pageSize: 1,
+            signal: controller.signal,
+          }).catch(() => null)
+        : Promise.resolve(null),
     ])
-      .then(([cats, meta]) => {
+      .then(([cats, meta, orderMetrics, ownVisiblePage]) => {
         if (!active) return;
         setCategories(cats);
         setActiveProductsCount(meta.totalActive);
+        if (orderMetrics) setMetricsSummary(orderMetrics);
+        if (ownVisiblePage) {
+          setOwnVisibleProductsCount(ownVisiblePage.totalItems);
+        }
       })
       .catch((err) => {
         if (!active || (err instanceof DOMException && err.name === "AbortError")) {
@@ -390,6 +405,8 @@ export function AdminDashboard() {
     setSession(null);
     setCategories([]);
     setSellerProfile(null);
+    setActiveProductsCount(null);
+    setOwnVisibleProductsCount(null);
     setMetricsSummary(null);
     setAccountBlockedError("");
     setUnreadNotifications(0);
@@ -589,30 +606,45 @@ export function AdminDashboard() {
     );
   }
 
-  const activeCategoriesCount = categories.filter((c) => c.isActive).length;
   const storageFolder =
     !isSuperAdmin && session?.supabaseUserId
       ? `${STORE_KEY}/${session.supabaseUserId}`
       : STORE_KEY;
+
+  const productsBadgeCount = isSuperAdmin
+    ? activeProductsCount
+    : ownVisibleProductsCount;
+  const openRequestsCount = metricsSummary?.openRequests;
 
   const tabs: {
     id: AdminTab;
     label: string;
     icon: typeof Boxes;
     badge?: number;
+    badgeTone?: "accent" | "neutral" | "amber" | "rose";
   }[] = [
     {
       id: "productos",
       label: isSuperAdmin ? "Productos" : "Mis productos",
       icon: Boxes,
+      badge: productsBadgeCount !== null ? productsBadgeCount : undefined,
+      badgeTone: "accent",
     },
     { id: "afiliaciones", label: "Mis afiliaciones", icon: Handshake },
-    { id: "pedidos", label: "Solicitudes", icon: ClipboardList },
+    {
+      id: "pedidos",
+      label: "Solicitudes",
+      icon: ClipboardList,
+      badge: openRequestsCount,
+      badgeTone:
+        openRequestsCount && openRequestsCount > 0 ? "amber" : "neutral",
+    },
     {
       id: "notificaciones",
       label: "Notificaciones",
       icon: Bell,
-      badge: unreadNotifications > 0 ? unreadNotifications : undefined,
+      badge: unreadNotifications,
+      badgeTone: unreadNotifications > 0 ? "rose" : "neutral",
     },
     ...(isSuperAdmin
       ? [
@@ -752,66 +784,20 @@ export function AdminDashboard() {
         onSignOut={handleSignOut}
       />
 
-      {/* Resumen rápido */}
-      <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <div className="rounded-2xl border border-zinc-200 bg-white p-4">
-          <p className="text-[11px] font-semibold text-zinc-500">
-            {isSuperAdmin ? "Productos visibles" : "Mis productos"}
-          </p>
-          <p className="mt-1 font-display text-2xl font-bold text-zinc-950 tabular-nums">
-            {isSuperAdmin
-              ? (activeProductsCount ?? "—")
-              : (totalProductsCount ?? "—")}
-          </p>
-          <p className="mt-0.5 text-[11px] text-zinc-500 tabular-nums">
-            {isSuperAdmin
-              ? `Total en catálogo: ${totalProductsCount ?? "—"}`
-              : `Catálogo global: ${activeProductsCount ?? "—"}`}
-          </p>
-        </div>
-
-        <div className="rounded-2xl border border-zinc-200 bg-white p-4">
-          <p className="text-[11px] font-semibold text-zinc-500">
-            Notificaciones sin leer
-          </p>
-          <p className="mt-1 font-display text-2xl font-bold text-violet-700 tabular-nums">
-            {unreadNotifications}
-          </p>
-          <p className="mt-0.5 text-[11px] text-zinc-500">
-            {isSuperAdmin
-              ? `Categorías activas: ${activeCategoriesCount}`
-              : "Pedidos, afiliados y avisos"}
-          </p>
-        </div>
-
-        <div className="rounded-2xl border border-zinc-200 bg-white p-4">
-          <p className="text-[11px] font-semibold text-zinc-500">
-            Solicitudes abiertas
-          </p>
-          <p className="mt-1 font-display text-2xl font-bold text-amber-700 tabular-nums">
-            {metricsSummary?.openRequests ?? "—"}
-          </p>
-          <p className="mt-0.5 text-[11px] text-zinc-500">
-            Pendientes de cierre
-          </p>
-        </div>
-
-        <div className="rounded-2xl border border-zinc-200 bg-white p-4">
-          <p className="text-[11px] font-semibold text-zinc-500">
-            Ventas cerradas
-          </p>
-          <p className="mt-1 font-display text-2xl font-bold text-emerald-700 tabular-nums">
-            {metricsSummary?.closedRequests ?? "—"}
-          </p>
-          <p className="mt-0.5 text-[11px] text-zinc-500">En periodo activo</p>
-        </div>
-      </div>
-
-      {/* Pestañas */}
+      {/* Pestañas con badges de estado */}
       <div className="mb-5 flex flex-wrap gap-1.5 border-b border-zinc-200 pb-3">
         {tabs.map((tab) => {
           const Icon = tab.icon;
           const active = safeActiveTab === tab.id;
+          const badgeClass = active
+            ? "bg-white/25 text-white"
+            : tab.badgeTone === "rose"
+              ? "bg-rose-600 text-white"
+              : tab.badgeTone === "amber"
+                ? "bg-amber-500 text-white"
+                : tab.badgeTone === "accent"
+                  ? "bg-violet-100 text-violet-800"
+                  : "bg-zinc-100 text-zinc-600";
           return (
             <button
               key={tab.id}
@@ -827,11 +813,7 @@ export function AdminDashboard() {
               {tab.label}
               {tab.badge !== undefined && (
                 <span
-                  className={`inline-flex h-4.5 min-w-4.5 items-center justify-center rounded-full px-1 text-[10px] font-bold tabular-nums ${
-                    active
-                      ? "bg-white/25 text-white"
-                      : "bg-rose-600 text-white"
-                  }`}
+                  className={`inline-flex h-4.5 min-w-4.5 items-center justify-center rounded-full px-1.5 text-[10px] font-bold tabular-nums ${badgeClass}`}
                 >
                   {tab.badge}
                 </span>
@@ -852,7 +834,6 @@ export function AdminDashboard() {
           storageFolder={storageFolder}
           refreshTick={refreshTick}
           onMutated={() => triggerReload(true)}
-          onTotalUpdated={setTotalProductsCount}
           onImagesDiscovered={mergeProductImages}
           onPreviewImage={setPreviewImage}
           onSharePublication={(selectedIds) =>
