@@ -61,15 +61,6 @@ export async function generateMetadata({
   ]);
   const origin = getRequestOrigin(hdrs) || siteConfig.siteUrl;
   const cleanHandle = safeDecode(handle).trim().replace(/^@+/, "");
-  const seller = await fetchPublicSellerProfileServer(cleanHandle, 60);
-
-  if (!seller) {
-    return {
-      title: `Vendedor @${cleanHandle} | ${siteConfig.name} Tienda`,
-      robots: { index: false, follow: true },
-    };
-  }
-
   const selectedIds = parseSelectedProductIds(sp.sel ?? sp.productos);
   const customTitle = cleanPublicationTitle(sp.titulo);
   const tabParam = firstParam(sp.tab) === "afiliados" ? "afiliados" : "publicados";
@@ -78,7 +69,24 @@ export async function generateMetadata({
   const isSelection = selectedIds.length > 0;
   const isAffiliateView = !isSelection && tabParam === "afiliados";
 
-  const sharePath = buildSellerPublicationPath(seller.handle, {
+  const [seller, selectedProducts] = await Promise.all([
+    fetchPublicSellerProfileServer(cleanHandle, 60),
+    isSelection
+      ? fetchProductsByIdsServer(selectedIds, [], 60)
+      : Promise.resolve([]),
+  ]);
+
+  if (!seller && !isSelection) {
+    return {
+      title: `Vendedor @${cleanHandle} | ${siteConfig.name} Tienda`,
+      robots: { index: false, follow: true },
+    };
+  }
+
+  const resolvedHandle = seller?.handle || cleanHandle;
+  const sellerDisplayName = seller?.displayName || `@${resolvedHandle}`;
+
+  const sharePath = buildSellerPublicationPath(resolvedHandle, {
     productIds: isSelection ? selectedIds : undefined,
     title: isSelection ? customTitle : undefined,
     tab: isAffiliateView ? "afiliados" : "publicados",
@@ -86,22 +94,21 @@ export async function generateMetadata({
   });
 
   const ogImageUrl = `${origin}${buildSharePreviewImagePath({
-    handle: seller.handle,
+    handle: resolvedHandle,
     productIds: isSelection ? selectedIds : undefined,
     title: isSelection ? customTitle : undefined,
     tab: isAffiliateView ? "afiliados" : "publicados",
   })}`;
 
-  let title = `${seller.displayName} (@${seller.handle}) · Tienda`;
+  let title = `${sellerDisplayName} (@${resolvedHandle}) · Tienda`;
   let description =
-    seller.bio?.trim() ||
-    `Explora los ${seller.activeProductCount} productos de ${seller.displayName} (@${seller.handle}) en ${siteConfig.name} Tienda. Compra directo o afíliate a sus productos disponibles.`;
+    seller?.bio?.trim() ||
+    `Explora los ${seller?.activeProductCount ?? 0} productos de ${sellerDisplayName} (@${resolvedHandle}) en ${siteConfig.name} Tienda. Compra directo o afíliate a sus productos disponibles.`;
 
   if (isSelection) {
-    const selectedProducts = await fetchProductsByIdsServer(selectedIds, [], 60);
     title = customTitle
-      ? `${customTitle} · ${seller.displayName}`
-      : `Selección de ${seller.displayName} (${selectedProducts.length || selectedIds.length} productos)`;
+      ? `${customTitle} · ${sellerDisplayName}`
+      : `Selección de ${sellerDisplayName} (${selectedProducts.length || selectedIds.length} productos)`;
     description =
       selectedProducts.length > 0
         ? `${selectedProducts
@@ -112,13 +119,13 @@ export async function generateMetadata({
               ? ` y ${selectedProducts.length - 4} más`
               : ""
           }`
-        : `Publicación seleccionada por ${seller.displayName} (@${seller.handle}) en ${siteConfig.name} Tienda.`;
+        : `Publicación seleccionada por ${sellerDisplayName} (@${resolvedHandle}) en ${siteConfig.name} Tienda.`;
   } else if (isAffiliateView) {
-    title = `Recomendados de ${seller.displayName} (@${seller.handle}) · Tienda`;
-    description = `Productos recomendados por ${seller.displayName} (@${seller.handle}) en ${siteConfig.name} Tienda.`;
+    title = `Recomendados de ${sellerDisplayName} (@${resolvedHandle}) · Tienda`;
+    description = `Productos recomendados por ${sellerDisplayName} (@${resolvedHandle}) en ${siteConfig.name} Tienda.`;
   }
 
-  const basePath = `/tienda/vendedor/${encodeURIComponent(seller.handle)}`;
+  const basePath = `/tienda/vendedor/${encodeURIComponent(resolvedHandle)}`;
 
   return {
     title,
@@ -136,7 +143,7 @@ export async function generateMetadata({
           url: ogImageUrl,
           width: 800,
           height: 420,
-          type: "image/png",
+          type: "image/jpeg",
           alt: title,
         },
       ],

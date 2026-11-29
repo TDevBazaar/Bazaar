@@ -120,13 +120,14 @@ export function buildSharePreviewImagePath(params: {
       qs.set(TITLE_QUERY_PARAM, title);
     }
   }
+  qs.set("v", "2");
   const query = qs.toString();
-  return query ? `/api/share-preview?${query}` : "/api/share-preview";
+  return query ? `/api/share-preview?${query}` : "/api/share-preview?v=2";
 }
 
 /** Abre el selector de contactos/grupos/estados de WhatsApp con texto listo */
 export function buildWhatsAppShareUrl(text: string): string {
-  return `https://wa.me/?text=${encodeURIComponent(text)}`;
+  return `https://api.whatsapp.com/send?text=${encodeURIComponent(text)}`;
 }
 
 /** Abre el cuadro oficial de compartir en Facebook con la URL y texto opcional */
@@ -169,6 +170,8 @@ export function buildProductShareMessage(
     "",
     `👉 Ver fotos y pedir aquí:`,
     url,
+    "",
+    `✨ ${storeName} · Toca el enlace para ver el catálogo`,
   ].join("\n");
 }
 
@@ -214,6 +217,8 @@ export function buildPublicationShareMessage(
   lines.push("");
   lines.push("👉 Ver catálogo completo con fotos y pedir:");
   lines.push(url);
+  lines.push("");
+  lines.push(`✨ ${storeName} · Toca el enlace para ver todas las fotos`);
 
   return lines.join("\n");
 }
