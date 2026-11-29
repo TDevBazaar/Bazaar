@@ -605,8 +605,28 @@ export function OrdersAdminTab({
       toast.error("La solicitud necesita al menos un producto.");
       return;
     }
+    for (const line of finalLines) {
+      const cleanPrice = line.price.trim().replace(",", ".");
+      if (cleanPrice !== "") {
+        if (!/^\d+(?:\.\d{1,2})?$/.test(cleanPrice)) {
+          toast.error(
+            `El precio de “${line.productName}” debe ser un número válido mayor o igual a 0.`
+          );
+          return;
+        }
+        const parsed = Number(cleanPrice);
+        if (!Number.isFinite(parsed) || parsed < 0 || parsed > 9999999999.99) {
+          toast.error(`El precio de “${line.productName}” está fuera de rango.`);
+          return;
+        }
+      }
+    }
     if (outcome === "cancelled" && !cancelReason) {
       toast.error("Indica el motivo de la cancelación.");
+      return;
+    }
+    if (outcome === "cancelled" && cancelNote.trim().length > 500) {
+      toast.error("La nota de cancelación no puede superar los 500 caracteres.");
       return;
     }
     if (outcome === "closed" && hasUnpricedFinal && !confirmUnpriced) {
@@ -619,11 +639,12 @@ export function OrdersAdminTab({
       await closeOrder(token, selectedOrder.id, {
         outcome,
         items: finalLines.map((l) => {
-          const val = Number.parseFloat(l.price.replace(",", "."));
+          const clean = l.price.trim().replace(",", ".");
+          const val = clean === "" ? null : Number(clean);
           return {
             productId: l.productId,
             quantity: l.quantity,
-            unitPriceUsd: Number.isFinite(val) ? val : null,
+            unitPriceUsd: val !== null && Number.isFinite(val) ? val : null,
           };
         }),
         cancellationReason: outcome === "cancelled" ? cancelReason : null,
@@ -1482,6 +1503,7 @@ export function OrdersAdminTab({
                       </label>
                       <textarea
                         rows={2}
+                        maxLength={500}
                         value={cancelNote}
                         onChange={(e) => setCancelNote(e.target.value)}
                         placeholder="Detalles breves..."

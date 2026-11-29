@@ -62,8 +62,16 @@ export function TicketForm() {
       errors.email = "Introduce un correo electrónico válido.";
     }
 
-    if (form.telefono.trim().length < 6 || form.telefono.trim().length > 25) {
-      errors.telefono = "Introduce un número de teléfono o WhatsApp válido.";
+    const cleanPhone = form.telefono.trim();
+    const phoneDigits = cleanPhone.replace(/\D/g, "");
+    if (
+      cleanPhone.length < 6 ||
+      cleanPhone.length > 25 ||
+      !/^[0-9+\s().-]+$/.test(cleanPhone) ||
+      phoneDigits.length < 6 ||
+      phoneDigits.length > 15
+    ) {
+      errors.telefono = "Introduce un número de teléfono o WhatsApp válido (6 a 15 dígitos).";
     }
 
     setFieldErrors(errors);
@@ -207,6 +215,7 @@ export function TicketForm() {
         <input
           id="titulo"
           type="text"
+          maxLength={100}
           value={form.titulo}
           onChange={(e) => setForm({ ...form, titulo: e.target.value })}
           placeholder="Ej: Mi laptop se apaga por calor / Quiero consultar por una tienda online"
@@ -230,6 +239,7 @@ export function TicketForm() {
         <textarea
           id="descripcion"
           rows={5}
+          maxLength={1500}
           value={form.descripcion}
           onChange={(e) => setForm({ ...form, descripcion: e.target.value })}
           placeholder="Cuéntanos el modelo del equipo, qué fallo presenta o qué necesitas desarrollar..."
@@ -254,6 +264,7 @@ export function TicketForm() {
           <input
             id="email"
             type="email"
+            maxLength={254}
             autoComplete="email"
             value={form.email}
             onChange={(e) => setForm({ ...form, email: e.target.value })}
@@ -278,6 +289,7 @@ export function TicketForm() {
           <input
             id="telefono"
             type="tel"
+            maxLength={25}
             autoComplete="tel"
             value={form.telefono}
             onChange={(e) => setForm({ ...form, telefono: e.target.value })}

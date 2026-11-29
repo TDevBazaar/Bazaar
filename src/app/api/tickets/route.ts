@@ -4,6 +4,42 @@ const ALLOWED_TYPES = new Set(["image/jpeg", "image/png", "image/webp"]);
 const MAX_FILES = 5;
 const MAX_FILE_SIZE_BYTES = 5 * 1024 * 1024;
 
+function isValidTicketPhone(raw: string): boolean {
+  const clean = raw.trim();
+  if (clean.length < 6 || clean.length > 25) return false;
+  if (!/^[0-9+\s().-]+$/.test(clean)) return false;
+  const digits = clean.replace(/\D/g, "");
+  return digits.length >= 6 && digits.length <= 15;
+}
+
+function detectImageMagicMime(bytes: Uint8Array): string | null {
+  if (bytes.length < 12) return null;
+  if (
+    bytes[0] === 0x89 &&
+    bytes[1] === 0x50 &&
+    bytes[2] === 0x4e &&
+    bytes[3] === 0x47
+  ) {
+    return "image/png";
+  }
+  if (bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) {
+    return "image/jpeg";
+  }
+  if (
+    bytes[0] === 0x52 &&
+    bytes[1] === 0x49 &&
+    bytes[2] === 0x46 &&
+    bytes[3] === 0x46 &&
+    bytes[8] === 0x57 &&
+    bytes[9] === 0x45 &&
+    bytes[10] === 0x42 &&
+    bytes[11] === 0x50
+  ) {
+    return "image/webp";
+  }
+  return null;
+}
+
 export async function POST(request: Request) {
   try {
     const incoming = await request.formData();
@@ -34,9 +70,9 @@ export async function POST(request: Request) {
       );
     }
 
-    if (telefono.length < 6 || telefono.length > 25) {
+    if (!isValidTicketPhone(telefono)) {
       return NextResponse.json(
-        { error: "El número de teléfono no es válido." },
+        { error: "El número de teléfono no es válido (6 a 15 dígitos)." },
         { status: 400 }
       );
     }
@@ -68,6 +104,16 @@ export async function POST(request: Request) {
       if (file.size > MAX_FILE_SIZE_BYTES) {
         return NextResponse.json(
           { error: `El archivo ${file.name} supera el límite de 5 MB.` },
+          { status: 400 }
+        );
+      }
+      const headerBytes = new Uint8Array(await file.slice(0, 16).arrayBuffer());
+      const realMime = detectImageMagicMime(headerBytes);
+      if (!realMime || !ALLOWED_TYPES.has(realMime)) {
+        return NextResponse.json(
+          {
+            error: `El archivo ${file.name} no es una imagen válida JPG, PNG o WebP.`,
+          },
           { status: 400 }
         );
       }
