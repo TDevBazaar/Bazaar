@@ -14,29 +14,67 @@ import {
 
 export const revalidate = 3600;
 
-async function fetchActiveProductEntries(): Promise<MetadataRoute.Sitemap> {
+const MAX_PRODUCT_PAGES = 10;
+const STATIC_LANDING_LASTMOD = new Date("2026-11-29T00:00:00.000Z");
+
+function safeDate(
+  raw?: string | null,
+  fallback: Date = STATIC_LANDING_LASTMOD
+): Date {
+  if (!raw) return fallback;
+  const parsed = new Date(raw);
+  return Number.isFinite(parsed.getTime()) ? parsed : fallback;
+}
+
+function dedupeEntries(
+  entries: MetadataRoute.Sitemap
+): MetadataRoute.Sitemap {
+  const seen = new Set<string>();
+  const unique: MetadataRoute.Sitemap = [];
+  for (const entry of entries) {
+    if (!entry.url || seen.has(entry.url)) continue;
+    seen.add(entry.url);
+    unique.push(entry);
+  }
+  return unique;
+}
+
+async function fetchActiveProductEntries(): Promise<{
+  entries: MetadataRoute.Sitemap;
+  latestDate: Date;
+}> {
   const apiBase = getPowergyApiServerBase();
   const entries: MetadataRoute.Sitemap = [];
+  let latestDate = STATIC_LANDING_LASTMOD;
 
   try {
-    for (let page = 1; page <= 3; page += 1) {
+    for (let page = 1; page <= MAX_PRODUCT_PAGES; page += 1) {
       const params = new URLSearchParams({
         store: STORE_KEY,
         page: String(page),
         pageSize: "100",
+        sort: "recientes",
       });
       const res = await fetch(`${apiBase}/api/products?${params.toString()}`, {
         headers: { Accept: "application/json" },
         next: { revalidate: 3600 },
-        signal: AbortSignal.timeout(5000),
+        signal: AbortSignal.timeout(6000),
       });
       if (!res.ok) break;
       const data = (await res.json()) as ApiPage<ApiProduct>;
       for (const item of data.items) {
-        if (!item?.slug) continue;
+        const slugOrId = (item?.slug || item?.id || "").trim();
+        if (!slugOrId || item.isActive === false) continue;
+        const lastMod = safeDate(
+          item.bumped_at ?? item.updatedAt ?? item.createdAt,
+          STATIC_LANDING_LASTMOD
+        );
+        if (lastMod.getTime() > latestDate.getTime()) {
+          latestDate = lastMod;
+        }
         entries.push({
-          url: `${siteConfig.siteUrl}/tienda/${encodeURIComponent(item.slug)}`,
-          lastModified: item.updatedAt ? new Date(item.updatedAt) : new Date(),
+          url: `${siteConfig.siteUrl}/tienda/${encodeURIComponent(slugOrId)}`,
+          lastModified: lastMod,
           changeFrequency: "weekly",
           priority: 0.8,
         });
@@ -44,88 +82,95 @@ async function fetchActiveProductEntries(): Promise<MetadataRoute.Sitemap> {
       if (page >= data.totalPages || data.items.length === 0) break;
     }
   } catch {
-    /* Respaldo silencioso: nunca romper sitemap.xml si el API no responde */
+    /* Respaldo silencioso: nunca devolver 500 en sitemap.xml si el API no responde */
   }
 
-  return entries;
+  return { entries, latestDate };
 }
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
-  const now = new Date();
-
-  const staticRoutes: MetadataRoute.Sitemap = [
-    {
-      url: siteConfig.siteUrl,
-      lastModified: now,
-      changeFrequency: "weekly",
-      priority: 1,
-    },
-    {
-      url: `${siteConfig.siteUrl}/servicios`,
-      lastModified: now,
-      changeFrequency: "weekly",
-      priority: 0.95,
-    },
-    {
-      url: `${siteConfig.siteUrl}/tienda`,
-      lastModified: now,
-      changeFrequency: "daily",
-      priority: 0.95,
-    },
-    {
-      url: `${siteConfig.siteUrl}/consulta`,
-      lastModified: now,
-      changeFrequency: "monthly",
-      priority: 0.9,
-    },
-    {
-      url: `${siteConfig.siteUrl}/privacidad`,
-      lastModified: now,
-      changeFrequency: "yearly",
-      priority: 0.3,
-    },
-    {
-      url: `${siteConfig.siteUrl}/terminos`,
-      lastModified: now,
-      changeFrequency: "yearly",
-      priority: 0.3,
-    },
-  ];
-
-  const serviceRoutes: MetadataRoute.Sitemap = services.map((service) => ({
-    url: `${siteConfig.siteUrl}/servicios/${service.slug}`,
-    lastModified: now,
-    changeFrequency: "monthly",
-    priority: 0.9,
-  }));
-
-  const [categories, productRoutes, sellers] = await Promise.all([
+  const [categories, productResult, sellers] = await Promise.all([
     fetchStoreCategoriesServer(3600),
     fetchActiveProductEntries(),
     fetchPublicSellersDirectoryServer(3600),
   ]);
 
+  const { entries: productRoutes, latestDate } = productResult;
+
+  const staticRoutes: MetadataRoute.Sitemap = [
+    {
+      url: siteConfig.siteUrl,
+      lastModified: STATIC_LANDING_LASTMOD,
+      changeFrequency: "weekly",
+      priority: 1,
+    },
+    {
+      url: `${siteConfig.siteUrl}/servicios`,
+      lastModified: STATIC_LANDING_LASTMOD,
+      changeFrequency: "weekly",
+      priority: 0.95,
+    },
+    {
+      url: `${siteConfig.siteUrl}/tienda`,
+      lastModified: latestDate,
+      changeFrequency: "daily",
+      priority: 0.95,
+    },
+    {
+      url: `${siteConfig.siteUrl}/consulta`,
+      lastModified: STATIC_LANDING_LASTMOD,
+      changeFrequency: "monthly",
+      priority: 0.9,
+    },
+    {
+      url: `${siteConfig.siteUrl}/privacidad`,
+      lastModified: STATIC_LANDING_LASTMOD,
+      changeFrequency: "yearly",
+      priority: 0.3,
+    },
+    {
+      url: `${siteConfig.siteUrl}/terminos`,
+      lastModified: STATIC_LANDING_LASTMOD,
+      changeFrequency: "yearly",
+      priority: 0.3,
+    },
+  ];
+
+  const serviceRoutes: MetadataRoute.Sitemap = services
+    .filter((service) => Boolean(service.slug?.trim()))
+    .map((service) => ({
+      url: `${siteConfig.siteUrl}/servicios/${encodeURIComponent(service.slug.trim())}`,
+      lastModified: STATIC_LANDING_LASTMOD,
+      changeFrequency: "monthly",
+      priority: 0.9,
+    }));
+
   const categoryRoutes: MetadataRoute.Sitemap = categories
-    .filter((cat) => cat.isActive)
+    .filter((cat) => cat.isActive && Boolean(cat.slug?.trim()))
     .map((cat) => ({
-      url: `${siteConfig.siteUrl}/tienda/categoria/${encodeURIComponent(cat.slug)}`,
-      lastModified: now,
+      url: `${siteConfig.siteUrl}/tienda/categoria/${encodeURIComponent(cat.slug.trim())}`,
+      lastModified: latestDate,
       changeFrequency: "daily",
       priority: 0.85,
     }));
 
-  const sellerRoutes: MetadataRoute.Sitemap = sellers.map((seller) => ({
-    url: `${siteConfig.siteUrl}/tienda/vendedor/${encodeURIComponent(seller.handle)}`,
-    lastModified: seller.lastActivityAt ? new Date(seller.lastActivityAt) : now,
-    changeFrequency: "daily",
-    priority: 0.8,
-  }));
+  const sellerRoutes: MetadataRoute.Sitemap = sellers
+    .filter(
+      (seller) =>
+        Boolean(seller.handle?.trim()) && (seller.activeProductCount ?? 0) > 0
+    )
+    .map((seller) => ({
+      url: `${siteConfig.siteUrl}/tienda/vendedor/${encodeURIComponent(seller.handle.trim())}`,
+      lastModified: safeDate(seller.lastActivityAt, latestDate),
+      changeFrequency: "daily",
+      priority: 0.8,
+    }));
 
-  return [
+  return dedupeEntries([
     ...staticRoutes,
     ...serviceRoutes,
     ...categoryRoutes,
     ...sellerRoutes,
     ...productRoutes,
-  ];
+  ]);
 }
