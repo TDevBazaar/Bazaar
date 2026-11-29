@@ -3,6 +3,7 @@
 /* eslint-disable @next/next/no-img-element */
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   ArrowLeft,
   Check,
@@ -16,6 +17,7 @@ import {
   PackageOpen,
   Share2,
   ShieldCheck,
+  ShoppingBag,
   ShoppingCart,
   Sparkles,
   Store,
@@ -45,7 +47,11 @@ import {
   type AdminSellerProfile,
 } from "@/lib/store/admin-api";
 import { useShopStore } from "@/lib/store/cart-store";
-import { useCategoryMap, useProductBySlugOrId } from "@/lib/store/catalog";
+import {
+  useCatalogStore,
+  useCategoryMap,
+  useProductBySlugOrId,
+} from "@/lib/store/catalog";
 import { formatPrice, formatPriceLabel } from "@/lib/store/format";
 import {
   fetchProductsPage,
@@ -72,9 +78,11 @@ export function ProductDetailClient({
   slugOrId,
   initialProduct = null,
 }: ProductDetailClientProps) {
+  const router = useRouter();
   const { product, loading } = useProductBySlugOrId(slugOrId, initialProduct);
   const categoryMap = useCategoryMap();
   const addToCart = useShopStore((s) => s.addToCart);
+  const setCartQty = useShopStore((s) => s.setQty);
   const toggleFavorite = useShopStore((s) => s.toggleFavorite);
   const favorites = useShopStore((s) => s.favorites);
   const hydrated = useShopStore((s) => s.hydrated);
@@ -230,12 +238,27 @@ export function ProductDetailClient({
     : null;
 
   const handleAdd = () => {
+    useCatalogStore.getState().registerProducts([product]);
     addToCart({ productId: product.id, qty });
     setAddedFeedback(true);
     toast.success("Añadido al carrito", {
       description: `${qty} × ${product.name}`,
     });
     window.setTimeout(() => setAddedFeedback(false), 1600);
+  };
+
+  const handleOrderNow = () => {
+    useCatalogStore.getState().registerProducts([product]);
+    const existingQty =
+      useShopStore
+        .getState()
+        .cart.find((item) => item.productId === product.id)?.qty ?? 0;
+    if (existingQty === 0) {
+      addToCart({ productId: product.id, qty });
+    } else if (qty > existingQty) {
+      setCartQty(product.id, qty);
+    }
+    router.push("/tienda/checkout");
   };
 
   const handleAffiliateAction = async () => {
@@ -319,9 +342,9 @@ export function ProductDetailClient({
   };
 
   const directWhatsAppUrl = buildStoreWhatsAppUrl(
-    `Hola${product.owner?.displayName ? ` ${product.owner.displayName}` : " Deve"}, me interesa el producto: ${product.name} (${formatPriceLabel(
+    `Hola${product.owner?.displayName ? ` ${product.owner.displayName}` : " Deve"}, tengo una consulta sobre el producto: ${product.name} (${formatPriceLabel(
       product.price
-    )}). ¿Tienes disponibilidad?`,
+    )}).`,
     product.owner?.whatsAppPhone ?? null
   );
 
@@ -658,16 +681,28 @@ export function ProductDetailClient({
               >
                 Ver carrito y finalizar pedido
               </Link>
+              <button
+                type="button"
+                onClick={handleOrderNow}
+                className="inline-flex h-10 items-center justify-center gap-1.5 rounded-full bg-emerald-700 px-4 text-xs font-semibold text-white shadow-xs transition hover:bg-emerald-800"
+              >
+                <ShoppingBag className="h-4 w-4" />
+                Pedir ahora
+              </button>
+            </div>
+
+            <p className="flex flex-wrap items-center justify-center gap-1.5 text-xs text-zinc-500 sm:justify-start">
+              <span>¿Tienes alguna duda antes de pedir?</span>
               <a
                 href={directWhatsAppUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex h-10 items-center justify-center gap-1.5 rounded-full border border-emerald-300 bg-emerald-50 px-4 text-xs font-semibold text-emerald-800 transition hover:bg-emerald-100"
+                className="inline-flex items-center gap-1 font-semibold text-emerald-800 underline decoration-emerald-800/40 underline-offset-2 transition hover:text-emerald-950"
               >
-                <MessageCircle className="h-4 w-4" />
-                Consultar al vendedor
+                <MessageCircle className="h-3.5 w-3.5" />
+                Escribir al vendedor
               </a>
-            </div>
+            </p>
 
             {/* Compartir producto por WhatsApp, Facebook o enlace */}
             <div className="rounded-2xl border border-zinc-200/80 bg-zinc-50/70 p-3.5">

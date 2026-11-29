@@ -170,18 +170,18 @@ export function AccountFidelityCard({
         </div>
 
         <div className="rounded-2xl border border-zinc-200 bg-zinc-50/70 p-2.5">
-          <p className="font-display text-base font-bold text-zinc-950 tabular-nums">
-            {reputation.completionRate !== null
-              ? `${reputation.completionRate}%`
-              : "—"}
+          <p className="inline-flex items-center justify-center gap-1 font-display text-base font-bold text-zinc-950 tabular-nums">
+            <BadgeCheck className="h-3.5 w-3.5 text-emerald-700" />
+            {reputation.verifiedReviewCount}
           </p>
-          <p className="mt-0.5 text-[10.5px] text-zinc-500">Cumplimiento</p>
+          <p className="mt-0.5 text-[10.5px] text-zinc-500">Verificadas</p>
         </div>
       </div>
 
       <p className="mt-3 text-[11px] leading-relaxed text-zinc-500">
         Se calcula con tus valoraciones (con más peso para compras verificadas),
-        ventas completadas, perfil con foto y buen historial sin sanciones.
+        ventas cerradas, perfil completo y buen historial sin sanciones.
+        Cancelar solicitudes no penaliza tu puntaje.
       </p>
     </div>
   );

@@ -1510,6 +1510,10 @@ export function OrdersAdminTab({
                         className="mt-1 w-full rounded-xl border border-zinc-200 bg-white p-2.5 text-xs text-zinc-900"
                       />
                     </div>
+                    <p className="text-[11px] text-zinc-500">
+                      Cancelar una solicitud que no se concretó no penaliza tu
+                      índice de fidelidad.
+                    </p>
                   </div>
                 )}
               </div>
