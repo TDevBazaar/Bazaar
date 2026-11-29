@@ -32,11 +32,12 @@ export interface ApiSellerReputation {
   reviewCount: number;
   verifiedReviewCount: number;
   completedSalesCount: number;
-  cancelledSalesCount: number;
+  cancelledOrdersCount: number;
   completionRate: number | null;
   fidelityScore: number;
   fidelityLevel: FidelityLevel;
   fidelityLabel: string;
+  warningCount?: number;
 }
 
 export interface ApiSellerRatingBreakdown {
