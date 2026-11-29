@@ -12,29 +12,37 @@ import {
 export const revalidate = 120;
 
 export const metadata: Metadata = {
-  title: "Tienda de Tecnología, Equipos y Repuestos en Cuba",
+  title: "Tienda de Tecnología, Equipos y Repuestos en La Habana, Cuba",
   description:
-    "Catálogo online de Deve en Cuba: equipos, accesorios, componentes y repuestos verificados por nuestro equipo técnico. Arma tu carrito y confirma por WhatsApp.",
+    "Catálogo online de tecnología en La Habana y toda Cuba con Deve: laptops, celulares, componentes PC, accesorios y repuestos con garantía. Arma tu carrito y confirma por WhatsApp.",
   keywords: [
     "tienda de tecnología Cuba",
-    "accesorios y repuestos PC La Habana",
+    "tienda de tecnología La Habana",
     "comprar tecnología en Cuba",
+    "comprar laptops en La Habana",
+    "celulares y accesorios Cuba",
+    "componentes y repuestos PC La Habana",
+    "electrónica online Cuba WhatsApp",
+    "marketplace tecnología Cuba",
     "Deve tienda online",
   ],
   alternates: {
     canonical: "/tienda",
   },
   openGraph: {
-    title: `Tienda de Tecnología y Repuestos en Cuba | ${siteConfig.name}`,
+    type: "website",
+    locale: siteConfig.locale,
+    siteName: `${siteConfig.name} Tienda`,
+    title: `Tienda de Tecnología y Repuestos en La Habana, Cuba | ${siteConfig.name}`,
     description:
-      "Equipos, accesorios y repuestos de tecnología verificados por Deve en Cuba.",
+      "Laptops, celulares, componentes PC, accesorios y repuestos de tecnología verificados en La Habana y toda Cuba.",
     url: `${siteConfig.siteUrl}/tienda`,
   },
   twitter: {
     card: "summary_large_image",
-    title: `Tienda de Tecnología y Repuestos en Cuba | ${siteConfig.name}`,
+    title: `Tienda de Tecnología y Repuestos en La Habana, Cuba | ${siteConfig.name}`,
     description:
-      "Equipos, accesorios y repuestos de tecnología verificados por Deve en Cuba.",
+      "Laptops, celulares, componentes PC, accesorios y repuestos de tecnología verificados en La Habana y toda Cuba.",
   },
 };
 

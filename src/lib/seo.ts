@@ -1,7 +1,10 @@
 import { faqItems } from "@/data/faq";
 import { services, type ServiceItem } from "@/data/services";
 import { siteConfig } from "@/data/site";
-import type { ProductView } from "@/lib/store/powergy-api";
+import type {
+  ApiPublicSellerProfile,
+  ProductView,
+} from "@/lib/store/powergy-api";
 
 const ORGANIZATION_ID = `${siteConfig.siteUrl}/#organization`;
 const WEBSITE_ID = `${siteConfig.siteUrl}/#website`;
@@ -245,11 +248,56 @@ export function buildStoreCollectionJsonLd({
 
 export function buildProductJsonLd(product: ProductView) {
   const url = `${siteConfig.siteUrl}/tienda/${encodeURIComponent(product.slug)}`;
+  const sellerObj = product.owner?.handle
+    ? {
+        "@type": "Organization",
+        name: product.owner.displayName,
+        url: `${siteConfig.siteUrl}/tienda/vendedor/${encodeURIComponent(product.owner.handle)}`,
+      }
+    : {
+        "@type": "Organization",
+        "@id": ORGANIZATION_ID,
+        name: siteConfig.name,
+        url: siteConfig.siteUrl,
+      };
+
+  const additionalProperty = [
+    ...(product.warranty
+      ? [
+          {
+            "@type": "PropertyValue",
+            name: "Garantía",
+            value: "Incluida",
+          },
+        ]
+      : []),
+    ...(product.transport
+      ? [
+          {
+            "@type": "PropertyValue",
+            name: "Transporte",
+            value: "Disponible en La Habana / Cuba",
+          },
+        ]
+      : []),
+    ...(product.invoice
+      ? [
+          {
+            "@type": "PropertyValue",
+            name: "Factura",
+            value: "Disponible",
+          },
+        ]
+      : []),
+  ];
+
   return {
     "@context": "https://schema.org",
     "@type": "Product",
     name: product.name,
-    description: product.description || product.name,
+    description:
+      product.description?.trim() ||
+      `${product.name} disponible en ${siteConfig.name} Tienda de tecnología en La Habana, Cuba.`,
     sku: product.id,
     ...(product.model ? { mpn: product.model } : {}),
     ...(product.image ? { image: [product.image] } : {}),
@@ -258,25 +306,53 @@ export function buildProductJsonLd(product: ProductView) {
       : {}),
     category: product.categoryName,
     url,
+    ...(additionalProperty.length > 0 ? { additionalProperty } : {}),
     ...(product.price > 0
       ? {
           offers: {
             "@type": "Offer",
             priceCurrency: "USD",
-            price: product.price,
+            price: product.price.toFixed(2),
             availability: "https://schema.org/InStock",
             itemCondition: "https://schema.org/NewCondition",
             url,
-            seller: {
-              "@type": "Organization",
-              "@id": ORGANIZATION_ID,
-              name: siteConfig.name,
-              url: siteConfig.siteUrl,
-            },
-            areaServed: {
-              "@type": "Country",
-              name: "Cuba",
-            },
+            seller: sellerObj,
+            areaServed: [
+              { "@type": "City", name: "La Habana" },
+              { "@type": "Country", name: "Cuba" },
+            ],
+          },
+        }
+      : {}),
+  };
+}
+
+export function buildSellerJsonLd(
+  seller: ApiPublicSellerProfile,
+  path: string
+) {
+  const url = `${siteConfig.siteUrl}${path}`;
+  return {
+    "@context": "https://schema.org",
+    "@type": "Store",
+    name: `${seller.displayName} — ${siteConfig.name} Tienda`,
+    url,
+    description:
+      seller.bio?.trim() ||
+      `Productos de tecnología y accesorios de ${seller.displayName} en ${siteConfig.name} Tienda, La Habana, Cuba.`,
+    ...(seller.avatarUrl ? { image: seller.avatarUrl } : {}),
+    areaServed: [
+      { "@type": "City", name: "La Habana" },
+      { "@type": "Country", name: "Cuba" },
+    ],
+    ...(seller.reputation && seller.reputation.reviewCount > 0
+      ? {
+          aggregateRating: {
+            "@type": "AggregateRating",
+            ratingValue: seller.reputation.averageRating.toFixed(1),
+            reviewCount: seller.reputation.reviewCount,
+            bestRating: "5",
+            worstRating: "1",
           },
         }
       : {}),

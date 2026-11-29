@@ -35,15 +35,16 @@ export async function generateMetadata({
 
   if (!product) {
     return {
-      title: "Producto | Tienda",
-      description: `Ficha de producto en ${siteConfig.name} Tienda en Cuba.`,
+      title: "Producto no encontrado | Tienda",
+      description: `Ficha de producto en ${siteConfig.name} Tienda de tecnología en La Habana, Cuba.`,
+      robots: { index: false, follow: true },
     };
   }
 
   const priceText = formatPriceLabel(product.price);
   const description =
     product.description?.trim().slice(0, 155) ||
-    `${product.name} (${priceText}) disponible en ${siteConfig.name} Tienda en Cuba.`;
+    `${product.name} (${priceText}) disponible en ${siteConfig.name} Tienda de tecnología en La Habana, Cuba. Consulta disponibilidad y confirma por WhatsApp.`;
   const canonicalPath = `/tienda/${encodeURIComponent(product.slug)}`;
   const ogImageUrl = `${origin}${buildSharePreviewImagePath({
     product: product.slug || product.id,
@@ -54,9 +55,13 @@ export async function generateMetadata({
     description,
     keywords: [
       product.name,
+      `${product.name} Cuba`,
+      `${product.name} La Habana`,
       product.categoryName,
-      ...(product.brand ? [`${product.brand} Cuba`] : []),
+      ...(product.brand ? [`${product.brand} Cuba`, `${product.brand} La Habana`] : []),
+      ...(product.model ? [product.model] : []),
       `${product.categoryName} Cuba`,
+      `${product.categoryName} La Habana`,
       `${siteConfig.name} tienda`,
     ],
     alternates: {
@@ -64,6 +69,7 @@ export async function generateMetadata({
     },
     openGraph: {
       type: "website",
+      locale: siteConfig.locale,
       siteName: `${siteConfig.name} Tienda`,
       title: `${product.name} · ${priceText}`,
       description,

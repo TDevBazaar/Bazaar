@@ -37,19 +37,29 @@ export async function generateMetadata({
   const { slug } = await params;
   const cleanSlug = safeDecode(slug).trim();
   const categories = await fetchStoreCategoriesServer();
-  const matched = categories.find((c) => c.slug === cleanSlug);
+  const matched = categories.find((c) => c.isActive && c.slug === cleanSlug);
   const categoryName = matched?.name ?? humanizeSlug(cleanSlug);
-  const canonicalPath = `/tienda/categoria/${encodeURIComponent(cleanSlug)}`;
+  const canonicalPath = `/tienda/categoria/${encodeURIComponent(matched?.slug ?? cleanSlug)}`;
 
-  const title = `${categoryName} en Cuba · Tienda`;
-  const description = `Compra ${categoryName.toLowerCase()} en Cuba con garantía y respaldo técnico de ${siteConfig.name}. Consulta disponibilidad, precios en USD y confirma tu pedido por WhatsApp.`;
+  if (!matched) {
+    return {
+      title: `${categoryName} · Tienda`,
+      description: `Explora tecnología, equipos y repuestos en ${siteConfig.name} Tienda, La Habana, Cuba.`,
+      robots: { index: false, follow: true },
+    };
+  }
+
+  const title = `${categoryName} en La Habana, Cuba · Tienda`;
+  const description = `Compra ${categoryName.toLowerCase()} en La Habana y toda Cuba con garantía y respaldo técnico de ${siteConfig.name}. Precios actualizados y confirmación directa por WhatsApp.`;
 
   return {
     title,
     description,
     keywords: [
       `${categoryName} Cuba`,
+      `${categoryName} La Habana`,
       `comprar ${categoryName.toLowerCase()} La Habana`,
+      `comprar ${categoryName.toLowerCase()} Cuba`,
       `${categoryName.toLowerCase()} tienda online Cuba`,
       `${siteConfig.name} tienda`,
     ],
@@ -57,13 +67,16 @@ export async function generateMetadata({
       canonical: canonicalPath,
     },
     openGraph: {
-      title: `${categoryName} en Cuba | ${siteConfig.name} Tienda`,
+      type: "website",
+      locale: siteConfig.locale,
+      siteName: `${siteConfig.name} Tienda`,
+      title: `${categoryName} en La Habana, Cuba | ${siteConfig.name} Tienda`,
       description,
       url: `${siteConfig.siteUrl}${canonicalPath}`,
     },
     twitter: {
       card: "summary_large_image",
-      title: `${categoryName} en Cuba | ${siteConfig.name} Tienda`,
+      title: `${categoryName} en La Habana, Cuba | ${siteConfig.name} Tienda`,
       description,
     },
   };

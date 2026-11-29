@@ -28,7 +28,7 @@ async function fetchActiveProductEntries(): Promise<MetadataRoute.Sitemap> {
       const res = await fetch(`${apiBase}/api/products?${params.toString()}`, {
         headers: { Accept: "application/json" },
         next: { revalidate: 3600 },
-        signal: AbortSignal.timeout(2500),
+        signal: AbortSignal.timeout(5000),
       });
       if (!res.ok) break;
       const data = (await res.json()) as ApiPage<ApiProduct>;
@@ -105,12 +105,14 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     fetchPublicSellersDirectoryServer(3600),
   ]);
 
-  const categoryRoutes: MetadataRoute.Sitemap = categories.map((cat) => ({
-    url: `${siteConfig.siteUrl}/tienda/categoria/${encodeURIComponent(cat.slug)}`,
-    lastModified: now,
-    changeFrequency: "daily",
-    priority: 0.85,
-  }));
+  const categoryRoutes: MetadataRoute.Sitemap = categories
+    .filter((cat) => cat.isActive)
+    .map((cat) => ({
+      url: `${siteConfig.siteUrl}/tienda/categoria/${encodeURIComponent(cat.slug)}`,
+      lastModified: now,
+      changeFrequency: "daily",
+      priority: 0.85,
+    }));
 
   const sellerRoutes: MetadataRoute.Sitemap = sellers.map((seller) => ({
     url: `${siteConfig.siteUrl}/tienda/vendedor/${encodeURIComponent(seller.handle)}`,

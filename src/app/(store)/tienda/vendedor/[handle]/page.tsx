@@ -5,7 +5,11 @@ import Link from "next/link";
 import { ArrowLeft, Store } from "lucide-react";
 import { SellerProfileClient } from "@/components/store/SellerProfileClient";
 import { siteConfig } from "@/data/site";
-import { buildBreadcrumbJsonLd, buildStoreCollectionJsonLd } from "@/lib/seo";
+import {
+  buildBreadcrumbJsonLd,
+  buildSellerJsonLd,
+  buildStoreCollectionJsonLd,
+} from "@/lib/seo";
 import { formatPriceLabel } from "@/lib/store/format";
 import { getRequestOrigin } from "@/lib/store/order-preview-server";
 import {
@@ -131,9 +135,13 @@ export async function generateMetadata({
     title,
     description,
     alternates: isSelection || isAffiliateView ? undefined : { canonical: basePath },
-    robots: isSelection ? { index: false, follow: true } : undefined,
+    robots:
+      isSelection || isAffiliateView
+        ? { index: false, follow: true }
+        : undefined,
     openGraph: {
       type: "website",
+      locale: siteConfig.locale,
       siteName: `${siteConfig.name} Tienda`,
       title,
       description,
@@ -218,6 +226,8 @@ export default async function TiendaVendedorPage({
     { name: seller.displayName, href: canonicalPath },
   ]);
 
+  const sellerJsonLd = buildSellerJsonLd(seller, canonicalPath);
+
   const collectionJsonLd = buildStoreCollectionJsonLd({
     name: `Productos de ${seller.displayName} | ${siteConfig.name} Tienda`,
     description:
@@ -232,6 +242,10 @@ export default async function TiendaVendedorPage({
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbJsonLd) }}
+      />
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(sellerJsonLd) }}
       />
       <script
         type="application/ld+json"
