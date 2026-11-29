@@ -1,7 +1,7 @@
 "use client";
 
 /* eslint-disable @next/next/no-img-element */
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -58,9 +58,20 @@ import {
   formatCommissionText,
   type ProductView,
 } from "@/lib/store/powergy-api";
-import { buildAffiliateProductUrl } from "@/lib/store/referral";
+import { siteConfig } from "@/data/site";
+import {
+  AFFILIATE_QUERY_PARAM,
+  REFERRAL_QUERY_PARAM,
+  buildAffiliateProductUrl,
+  captureReferralFromUrl,
+  normalizeHandle,
+  normalizeReferralCode,
+  readStoredReferral,
+} from "@/lib/store/referral";
 import {
   buildFacebookShareUrl,
+  buildProductInquiryMessage,
+  buildProductQuickOrderUrl,
   buildProductShareMessage,
   buildProductShareUrl,
   buildSharePreviewImagePath,
@@ -74,6 +85,8 @@ interface ProductDetailClientProps {
   initialProduct?: ProductView | null;
 }
 
+const emptySubscribe = () => () => {};
+
 export function ProductDetailClient({
   slugOrId,
   initialProduct = null,
@@ -86,6 +99,12 @@ export function ProductDetailClient({
   const toggleFavorite = useShopStore((s) => s.toggleFavorite);
   const favorites = useShopStore((s) => s.favorites);
   const hydrated = useShopStore((s) => s.hydrated);
+  const isClient = useSyncExternalStore(
+    emptySubscribe,
+    () => true,
+    () => false
+  );
+  const handledQuickOrderRef = useRef<string | null>(null);
 
   const [qty, setQty] = useState(1);
   const [addedFeedback, setAddedFeedback] = useState(false);
@@ -145,6 +164,40 @@ export function ProductDetailClient({
       active = false;
     };
   }, []);
+
+  useEffect(() => {
+    if (!hydrated || !product || typeof window === "undefined") return;
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("pedir") !== "1") return;
+    if (handledQuickOrderRef.current === product.id) return;
+    handledQuickOrderRef.current = product.id;
+
+    captureReferralFromUrl();
+
+    const rawQty = Number.parseInt(params.get("qty") ?? "1", 10);
+    const requestedQty = Number.isFinite(rawQty)
+      ? Math.min(99, Math.max(1, rawQty))
+      : 1;
+
+    useCatalogStore.getState().registerProducts([product]);
+    const existingQty =
+      useShopStore
+        .getState()
+        .cart.find((item) => item.productId === product.id)?.qty ?? 0;
+    if (existingQty === 0) {
+      addToCart({ productId: product.id, qty: requestedQty });
+    } else if (requestedQty > existingQty) {
+      setCartQty(product.id, requestedQty);
+    }
+
+    params.delete("pedir");
+    params.delete("qty");
+    const cleanSearch = params.toString();
+    const cleanUrl = `${window.location.pathname}${cleanSearch ? `?${cleanSearch}` : ""}`;
+    window.history.replaceState(null, "", cleanUrl);
+
+    router.push("/tienda/checkout");
+  }, [hydrated, product, addToCart, setCartQty, router]);
 
   useEffect(() => {
     if (!product) return;
@@ -341,10 +394,41 @@ export function ProductDetailClient({
     }
   };
 
+  const activeReferral = isClient
+    ? (() => {
+        const params = new URLSearchParams(window.location.search);
+        const fromAff = normalizeHandle(params.get(AFFILIATE_QUERY_PARAM));
+        if (fromAff) return { kind: "affiliate" as const, code: fromAff };
+        const fromLegacy = normalizeReferralCode(
+          params.get(REFERRAL_QUERY_PARAM)
+        );
+        if (fromLegacy) return { kind: "legacy" as const, code: fromLegacy };
+        return readStoredReferral();
+      })()
+    : null;
+
+  const siteOrigin = isClient ? window.location.origin : siteConfig.siteUrl;
+  const quickOrderInquiryUrl = buildProductQuickOrderUrl(
+    product.slug || product.id,
+    {
+      qty,
+      affiliateHandle:
+        activeReferral?.kind === "affiliate" ? activeReferral.code : null,
+      referralCode:
+        activeReferral?.kind === "legacy" ? activeReferral.code : null,
+      origin: siteOrigin,
+    }
+  );
   const directWhatsAppUrl = buildStoreWhatsAppUrl(
-    `Hola${product.owner?.displayName ? ` ${product.owner.displayName}` : " Deve"}, tengo una consulta sobre el producto: ${product.name} (${formatPriceLabel(
-      product.price
-    )}).`,
+    buildProductInquiryMessage(
+      { name: product.name, price: product.price },
+      quickOrderInquiryUrl,
+      {
+        sellerName: product.owner?.displayName,
+        qty,
+        storeName: "Deve",
+      }
+    ),
     product.owner?.whatsAppPhone ?? null
   );
 

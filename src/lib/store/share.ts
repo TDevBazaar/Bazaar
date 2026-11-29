@@ -1,5 +1,11 @@
 import { formatPrice, formatPriceLabel } from "./format";
-import { AFFILIATE_QUERY_PARAM, normalizeHandle, sanitizeHandleInput } from "./referral";
+import {
+  AFFILIATE_QUERY_PARAM,
+  REFERRAL_QUERY_PARAM,
+  normalizeHandle,
+  normalizeReferralCode,
+  sanitizeHandleInput,
+} from "./referral";
 
 /* ── Utilidades para compartir productos y publicaciones ──────────
    Genera enlaces y mensajes listos para WhatsApp, Facebook y
@@ -49,6 +55,59 @@ export function buildProductShareUrl(
   const base = `${origin}/tienda/${encodeURIComponent(cleanSlug)}`;
   const aff = normalizeHandle(options.affiliateHandle);
   return aff ? `${base}?${AFFILIATE_QUERY_PARAM}=${encodeURIComponent(aff)}` : base;
+}
+
+export function buildProductQuickOrderUrl(
+  slugOrId: string,
+  options: {
+    qty?: number;
+    affiliateHandle?: string | null;
+    referralCode?: string | null;
+    origin?: string;
+  } = {}
+): string {
+  const cleanSlug = slugOrId.trim();
+  const origin = resolveOrigin(options.origin);
+  const base = `${origin}/tienda/${encodeURIComponent(cleanSlug)}`;
+  const params = new URLSearchParams();
+  params.set("pedir", "1");
+
+  if (options.qty && Number.isFinite(options.qty) && options.qty > 1) {
+    params.set("qty", String(Math.min(99, Math.round(options.qty))));
+  }
+
+  const aff = normalizeHandle(options.affiliateHandle);
+  if (aff) {
+    params.set(AFFILIATE_QUERY_PARAM, aff);
+  } else {
+    const refCode = normalizeReferralCode(options.referralCode);
+    if (refCode) {
+      params.set(REFERRAL_QUERY_PARAM, refCode);
+    }
+  }
+
+  return `${base}?${params.toString()}`;
+}
+
+export function buildProductInquiryMessage(
+  product: { name: string; price: number },
+  quickOrderUrl: string,
+  options: { sellerName?: string | null; qty?: number; storeName?: string } = {}
+): string {
+  const greetingName =
+    options.sellerName?.trim() || options.storeName || "Deve";
+  const qtySuffix =
+    options.qty && Number.isFinite(options.qty) && options.qty > 1
+      ? ` (×${Math.min(99, Math.round(options.qty))})`
+      : "";
+
+  return [
+    `Hola ${greetingName}, tengo una consulta sobre este producto:`,
+    `✨ ${product.name} — ${formatPriceLabel(product.price)}${qtySuffix}`,
+    "",
+    "👉 Ficha para hacer el pedido oficial:",
+    quickOrderUrl,
+  ].join("\n");
 }
 
 export interface SellerPublicationUrlOptions {
