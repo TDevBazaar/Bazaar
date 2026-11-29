@@ -1,3 +1,4 @@
+import sharp from "sharp";
 import {
   STORE_KEY,
   getPowergyApiServerBase,
@@ -256,8 +257,16 @@ function isAllowedRemoteImageUrl(rawUrl: string): boolean {
   }
 }
 
+export interface OgImageResizeOptions {
+  /** Lado máximo en px antes de pasar la imagen a ImageResponse (por defecto 520px). */
+  maxDimension?: number;
+  /** Fondo para aplanar imágenes con transparencia al optimizar a JPEG. */
+  background?: string;
+}
+
 export async function fetchSafeOgDataUri(
-  rawUrl?: string | null
+  rawUrl?: string | null,
+  options: OgImageResizeOptions = {}
 ): Promise<string | null> {
   const clean = rawUrl?.trim();
   if (!clean || !isAllowedRemoteImageUrl(clean)) return null;
@@ -282,7 +291,24 @@ export async function fetchSafeOgDataUri(
     const mime = detectSupportedOgImageMime(buffer);
     if (!mime) return null;
 
-    return `data:${mime};base64,${buffer.toString("base64")}`;
+    const maxDim = options.maxDimension ?? 520;
+    const flattenBg = options.background ?? "#F4F4F5";
+
+    try {
+      const optimized = await sharp(buffer)
+        .rotate()
+        .resize(maxDim, maxDim, {
+          fit: "inside",
+          withoutEnlargement: true,
+        })
+        .flatten({ background: flattenBg })
+        .jpeg({ quality: 88, mozjpeg: true })
+        .toBuffer();
+
+      return `data:image/jpeg;base64,${optimized.toString("base64")}`;
+    } catch {
+      return `data:${mime};base64,${buffer.toString("base64")}`;
+    }
   } catch {
     return null;
   }
