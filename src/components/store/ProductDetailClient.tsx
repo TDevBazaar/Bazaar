@@ -31,6 +31,7 @@ import {
 import { LazyImage } from "@/components/store/LazyImage";
 import { ProductCard } from "@/components/store/ProductCard";
 import { QuantityStepper } from "@/components/store/QuantityStepper";
+import { ReputationBadge } from "@/components/store/ReputationBadge";
 import {
   FacebookIcon,
   ShareModal,
@@ -473,6 +474,14 @@ export function ProductDetailClient({
                     <p className="truncate font-mono text-[11px] text-zinc-500">
                       @{product.owner.handle}
                     </p>
+                    {product.owner.reputation && (
+                      <div className="mt-1">
+                        <ReputationBadge
+                          reputation={product.owner.reputation}
+                          size="xs"
+                        />
+                      </div>
+                    )}
                   </div>
                 </div>
                 <Link

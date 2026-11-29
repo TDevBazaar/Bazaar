@@ -1,5 +1,6 @@
 "use client";
 
+/* eslint-disable @next/next/no-img-element */
 import { useState } from "react";
 import Link from "next/link";
 import {
@@ -10,6 +11,7 @@ import {
   ShieldCheck,
   ShoppingCart,
   Sparkles,
+  Star,
   Store,
   Truck,
 } from "lucide-react";
@@ -199,10 +201,25 @@ export function ProductCard({
           {product.owner?.handle && (
             <Link
               href={`/tienda/vendedor/${encodeURIComponent(product.owner.handle)}`}
-              className="mt-1.5 inline-flex max-w-full items-center gap-1 text-[11px] font-medium text-zinc-500 transition hover:text-violet-700"
+              className="mt-1.5 inline-flex max-w-full items-center gap-1.5 text-[11px] font-medium text-zinc-500 transition hover:text-violet-700"
             >
-              <Store className="h-3 w-3 shrink-0 text-zinc-400" />
+              {product.owner.avatarUrl ? (
+                <img
+                  src={product.owner.avatarUrl}
+                  alt={product.owner.displayName}
+                  className="h-4 w-4 shrink-0 rounded-full border border-zinc-200 object-cover"
+                />
+              ) : (
+                <Store className="h-3 w-3 shrink-0 text-zinc-400" />
+              )}
               <span className="truncate">Por {product.owner.displayName}</span>
+              {product.owner.reputation &&
+                product.owner.reputation.reviewCount > 0 && (
+                  <span className="inline-flex shrink-0 items-center gap-0.5 rounded-full bg-amber-50 px-1.5 py-0.5 text-[10px] font-bold text-amber-800 tabular-nums">
+                    <Star className="h-2.5 w-2.5 fill-amber-400 text-amber-500" />
+                    {product.owner.reputation.averageRating.toFixed(1)}
+                  </span>
+                )}
             </Link>
           )}
 

@@ -22,10 +22,13 @@ const HEIGHT = 420;
 const WHATSAPP_SAFE_MAX_BYTES = 240 * 1024;
 const OG_CACHE_CONTROL =
   "public, max-age=600, s-maxage=3600, stale-while-revalidate=86400";
+const OG_EMPTY_CACHE_CONTROL =
+  "public, max-age=30, s-maxage=30, stale-while-revalidate=60";
 
 async function encodeOgPreviewResponse(
   primaryElement: ReactElement,
-  fallbackElement?: ReactElement
+  fallbackElement?: ReactElement,
+  cacheControl: string = OG_CACHE_CONTROL
 ): Promise<Response> {
   let pngBuffer: Buffer;
   try {
@@ -58,7 +61,7 @@ async function encodeOgPreviewResponse(
       headers: {
         "Content-Type": "image/jpeg",
         "Content-Length": String(jpegBuffer.byteLength),
-        "Cache-Control": OG_CACHE_CONTROL,
+        "Cache-Control": cacheControl,
       },
     });
   } catch {
@@ -67,7 +70,7 @@ async function encodeOgPreviewResponse(
       headers: {
         "Content-Type": "image/png",
         "Content-Length": String(pngBuffer.byteLength),
-        "Cache-Control": OG_CACHE_CONTROL,
+        "Cache-Control": cacheControl,
       },
     });
   }
@@ -702,7 +705,8 @@ export async function renderSharePreviewImage(params: {
         badgeText,
         tiles: fallbackTiles,
         totalCount,
-      })
+      }),
+      tiles.length > 0 ? OG_CACHE_CONTROL : OG_EMPTY_CACHE_CONTROL
     );
   }
 
@@ -714,6 +718,8 @@ export async function renderSharePreviewImage(params: {
       badgeText: "CATÁLOGO",
       tiles: [],
       totalCount: 0,
-    })
+    }),
+    undefined,
+    OG_EMPTY_CACHE_CONTROL
   );
 }

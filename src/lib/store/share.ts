@@ -120,9 +120,9 @@ export function buildSharePreviewImagePath(params: {
       qs.set(TITLE_QUERY_PARAM, title);
     }
   }
-  qs.set("v", "2");
+  qs.set("v", "3");
   const query = qs.toString();
-  return query ? `/api/share-preview?${query}` : "/api/share-preview?v=2";
+  return query ? `/api/share-preview?${query}` : "/api/share-preview?v=3";
 }
 
 /** Abre el selector de contactos/grupos/estados de WhatsApp con texto listo */

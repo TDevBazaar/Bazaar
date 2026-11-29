@@ -1,5 +1,6 @@
 /* eslint-disable @next/next/no-img-element */
 import { ImageResponse } from "next/og";
+import sharp from "sharp";
 import { formatPrice, formatPriceLabel } from "@/lib/store/format";
 import type { OrderPreviewData, OrderPreviewLine } from "@/lib/store/order-preview";
 import {
@@ -9,6 +10,9 @@ import {
 
 const WIDTH = 800;
 const HEIGHT = 420;
+const WHATSAPP_SAFE_MAX_BYTES = 240 * 1024;
+const ORDER_OG_CACHE_CONTROL =
+  "public, max-age=3600, s-maxage=86400, stale-while-revalidate=604800";
 
 interface PreviewTile {
   line: OrderPreviewLine;
@@ -843,19 +847,13 @@ export async function renderOrderPreviewResponse(
     };
   });
 
-  const headers = {
-    "Content-Type": "image/png",
-    "Cache-Control":
-      "public, max-age=3600, s-maxage=86400, stale-while-revalidate=604800",
-  };
-
+  let pngBytes: Buffer;
   try {
     const imageRes = new ImageResponse(
       renderCollageJsx(order, tiles, extraLines),
       { width: WIDTH, height: HEIGHT }
     );
-    const pngBytes = Buffer.from(await imageRes.arrayBuffer());
-    return new Response(pngBytes, { status: 200, headers });
+    pngBytes = Buffer.from(await imageRes.arrayBuffer());
   } catch {
     const fallbackTiles: PreviewTile[] = visibleLines.map((line) => ({
       line,
@@ -865,7 +863,36 @@ export async function renderOrderPreviewResponse(
       renderCollageJsx(order, fallbackTiles, extraLines),
       { width: WIDTH, height: HEIGHT }
     );
-    const pngBytes = Buffer.from(await fallbackRes.arrayBuffer());
-    return new Response(pngBytes, { status: 200, headers });
+    pngBytes = Buffer.from(await fallbackRes.arrayBuffer());
+  }
+
+  try {
+    let jpegBuffer = await sharp(pngBytes)
+      .jpeg({ quality: 82, mozjpeg: true, progressive: false })
+      .toBuffer();
+
+    if (jpegBuffer.byteLength > WHATSAPP_SAFE_MAX_BYTES) {
+      jpegBuffer = await sharp(pngBytes)
+        .jpeg({ quality: 68, mozjpeg: true, progressive: false })
+        .toBuffer();
+    }
+
+    return new Response(new Uint8Array(jpegBuffer), {
+      status: 200,
+      headers: {
+        "Content-Type": "image/jpeg",
+        "Content-Length": String(jpegBuffer.byteLength),
+        "Cache-Control": ORDER_OG_CACHE_CONTROL,
+      },
+    });
+  } catch {
+    return new Response(new Uint8Array(pngBytes), {
+      status: 200,
+      headers: {
+        "Content-Type": "image/png",
+        "Content-Length": String(pngBytes.byteLength),
+        "Cache-Control": ORDER_OG_CACHE_CONTROL,
+      },
+    });
   }
 }

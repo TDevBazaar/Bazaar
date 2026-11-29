@@ -17,11 +17,16 @@ import {
   Share2,
   Sparkles,
   Square,
+  Star,
   Store,
 } from "lucide-react";
 import { toast } from "sonner";
 import { CompleteProfileModal } from "@/components/store/CompleteProfileModal";
 import { ProductCard } from "@/components/store/ProductCard";
+import {
+  ReputationBadge,
+  SellerReviewsSection,
+} from "@/components/store/ReputationBadge";
 import { ShareModal } from "@/components/store/ShareModal";
 import {
   SharePublicationModal,
@@ -67,13 +72,19 @@ export function SellerProfileClient({
 }: SellerProfileClientProps) {
   const searchParams = useSearchParams();
   const isSelectionView = selectedPublicationProducts !== null;
-  const initialTab =
-    searchParams.get("tab") === "afiliados" && affiliatedShowcase.length > 0
-      ? "afiliados"
-      : "publicados";
+  const rawTab = searchParams.get("tab");
+  const initialTab: "publicados" | "afiliados" | "valoraciones" =
+    rawTab === "valoraciones"
+      ? "valoraciones"
+      : rawTab === "afiliados" && affiliatedShowcase.length > 0
+        ? "afiliados"
+        : "publicados";
 
-  const [activeTab, setActiveTab] = useState<"publicados" | "afiliados">(
-    initialTab
+  const [activeTab, setActiveTab] = useState<
+    "publicados" | "afiliados" | "valoraciones"
+  >(initialTab);
+  const [liveReputation, setLiveReputation] = useState(
+    seller.reputation ?? null
   );
   const [authToken, setAuthToken] = useState("");
   const [viewerProfile, setViewerProfile] = useState<AdminSellerProfile | null>(
@@ -392,6 +403,7 @@ export function SellerProfileClient({
                 <span className="rounded-full bg-violet-50 px-2.5 py-0.5 font-mono text-xs font-semibold text-violet-800">
                   @{seller.handle}
                 </span>
+                <ReputationBadge reputation={liveReputation} showScore />
               </div>
               {seller.bio && (
                 <p className="mt-1.5 max-w-2xl text-sm leading-relaxed text-zinc-600">
@@ -405,6 +417,14 @@ export function SellerProfileClient({
                     ? "producto publicado"
                     : "productos publicados"}
                 </span>
+                {liveReputation && liveReputation.completedSalesCount > 0 && (
+                  <span className="rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-emerald-800 tabular-nums">
+                    {liveReputation.completedSalesCount}{" "}
+                    {liveReputation.completedSalesCount === 1
+                      ? "venta cerrada"
+                      : "ventas cerradas"}
+                  </span>
+                )}
                 {seller.affiliateEligibleCount > 0 && (
                   <span className="inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-emerald-800 tabular-nums">
                     <Handshake className="h-3.5 w-3.5" />
@@ -595,6 +615,24 @@ export function SellerProfileClient({
                 Recomendados / Afiliados ({affiliatedShowcase.length})
               </button>
             )}
+            <button
+              type="button"
+              onClick={() => setActiveTab("valoraciones")}
+              className={`inline-flex items-center gap-1.5 rounded-full px-4 py-1.5 text-xs font-semibold transition ${
+                activeTab === "valoraciones"
+                  ? "bg-amber-500 text-white"
+                  : "border border-zinc-200 bg-white text-zinc-700 hover:bg-amber-50"
+              }`}
+            >
+              <Star
+                className={`h-3.5 w-3.5 ${
+                  activeTab === "valoraciones"
+                    ? "fill-white text-white"
+                    : "fill-amber-400 text-amber-500"
+                }`}
+              />
+              Valoraciones y fidelidad ({liveReputation?.reviewCount ?? 0})
+            </button>
           </div>
         )}
       </section>
@@ -721,6 +759,17 @@ export function SellerProfileClient({
             })}
           </div>
         )
+      ) : activeTab === "valoraciones" ? (
+        <SellerReviewsSection
+          sellerHandle={seller.handle}
+          sellerName={seller.displayName}
+          initialReputation={liveReputation}
+          authToken={authToken}
+          isOwnProfile={isOwnProfile}
+          isSuperAdminViewer={viewerProfile?.role === "admin"}
+          onRequireLogin={triggerGoogleLogin}
+          onReputationUpdated={setLiveReputation}
+        />
       ) : (
         <div className="mt-6">
           <div className="mb-4 rounded-2xl border border-emerald-200 bg-emerald-50/60 px-4 py-3 text-xs text-emerald-950">

@@ -1,5 +1,6 @@
 "use client";
 
+/* eslint-disable @next/next/no-img-element */
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
@@ -22,6 +23,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { CompleteProfileModal } from "@/components/store/CompleteProfileModal";
+import { ReputationBadge } from "@/components/store/ReputationBadge";
 import { SharePublicationModal } from "@/components/store/SharePublicationModal";
 import { AffiliationsTab } from "@/components/store/admin/AffiliationsTab";
 import { CategoriesAdminTab } from "@/components/store/admin/CategoriesAdminTab";
@@ -631,39 +633,61 @@ export function AdminDashboard() {
     <div className="mx-auto max-w-7xl px-4 pb-20 pt-8 sm:px-6 lg:px-8">
       {/* Cabecera */}
       <header className="mb-5 flex flex-col gap-4 rounded-3xl border border-zinc-200 bg-white p-5 shadow-xs sm:flex-row sm:items-center sm:justify-between sm:p-6">
-        <div>
-          <div className="flex flex-wrap items-center gap-2">
-            <span
-              className={`inline-flex items-center gap-1.5 rounded-full px-3 py-0.5 text-[11px] font-bold uppercase tracking-wider ${
-                isSuperAdmin
-                  ? "bg-violet-50 text-violet-800"
-                  : "bg-emerald-50 text-emerald-800"
-              }`}
-            >
-              <ShieldCheck className="h-3.5 w-3.5" />
-              {isSuperAdmin ? `Superadmin · ${STORE_KEY}` : "Vendedor · Deve Tienda"}
-            </span>
-            {sellerProfile?.handle && (
-              <Link
-                href={`/tienda/vendedor/${encodeURIComponent(sellerProfile.handle)}`}
-                target="_blank"
-                className="inline-flex items-center gap-1 font-mono text-xs font-semibold text-violet-700 hover:underline"
-              >
-                @{sellerProfile.handle}
-                <ExternalLink className="h-3 w-3" />
-              </Link>
-            )}
-            {session?.email && (
-              <span className="text-xs font-medium text-zinc-500">
-                {session.email}
+        <div className="flex items-start gap-3.5">
+          <button
+            type="button"
+            onClick={() => setActiveTab("enlace")}
+            title="Cambiar foto de perfil"
+            className="group relative shrink-0 rounded-2xl focus:outline-none focus:ring-2 focus:ring-[#6018F8]"
+          >
+            {sellerProfile?.avatarUrl ? (
+              <img
+                src={sellerProfile.avatarUrl}
+                alt={sellerProfile.displayName || "Mi foto de perfil"}
+                className="h-14 w-14 rounded-2xl border border-zinc-200 object-cover transition group-hover:opacity-90"
+              />
+            ) : (
+              <span className="inline-flex h-14 w-14 items-center justify-center rounded-2xl border border-violet-200 bg-violet-50 text-violet-700 transition group-hover:bg-violet-100">
+                <UserCircle2 className="h-7 w-7" />
               </span>
             )}
+          </button>
+
+          <div>
+            <div className="flex flex-wrap items-center gap-2">
+              <span
+                className={`inline-flex items-center gap-1.5 rounded-full px-3 py-0.5 text-[11px] font-bold uppercase tracking-wider ${
+                  isSuperAdmin
+                    ? "bg-violet-50 text-violet-800"
+                    : "bg-emerald-50 text-emerald-800"
+                }`}
+              >
+                <ShieldCheck className="h-3.5 w-3.5" />
+                {isSuperAdmin ? `Superadmin · ${STORE_KEY}` : "Vendedor · Deve Tienda"}
+              </span>
+              <ReputationBadge reputation={sellerProfile?.reputation} showScore />
+              {sellerProfile?.handle && (
+                <Link
+                  href={`/tienda/vendedor/${encodeURIComponent(sellerProfile.handle)}`}
+                  target="_blank"
+                  className="inline-flex items-center gap-1 font-mono text-xs font-semibold text-violet-700 hover:underline"
+                >
+                  @{sellerProfile.handle}
+                  <ExternalLink className="h-3 w-3" />
+                </Link>
+              )}
+              {session?.email && (
+                <span className="text-xs font-medium text-zinc-500">
+                  {session.email}
+                </span>
+              )}
+            </div>
+            <h1 className="mt-2 font-display text-2xl font-bold text-zinc-950 sm:text-3xl">
+              {sellerProfile?.displayName
+                ? `Hola, ${sellerProfile.displayName}`
+                : "Panel de Deve Tienda"}
+            </h1>
           </div>
-          <h1 className="mt-2 font-display text-2xl font-bold text-zinc-950 sm:text-3xl">
-            {sellerProfile?.displayName
-              ? `Hola, ${sellerProfile.displayName}`
-              : "Panel de Deve Tienda"}
-          </h1>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
@@ -911,7 +935,7 @@ export function AdminDashboard() {
 
       {safeActiveTab === "enlace" && (
         <SellerLinkTab
-          key={`${sellerProfile?.id ?? "none"}-${sellerProfile?.handle ?? ""}-${sellerProfile?.whatsAppPhone ?? ""}-${sellerProfile?.displayName ?? ""}-${sellerProfile?.affiliateOrderRouting ?? "owner"}`}
+          key={`${sellerProfile?.id ?? "none"}-${sellerProfile?.handle ?? ""}-${sellerProfile?.whatsAppPhone ?? ""}-${sellerProfile?.displayName ?? ""}-${sellerProfile?.avatarUrl ?? ""}-${sellerProfile?.affiliateOrderRouting ?? "owner"}`}
           token={token}
           profile={sellerProfile}
           available={true}
