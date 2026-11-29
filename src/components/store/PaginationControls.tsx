@@ -9,6 +9,7 @@ interface PaginationControlsProps {
   pageSize?: number;
   onPageChange: (nextPage: number) => void;
   disabled?: boolean;
+  scrollToTop?: boolean;
 }
 
 export function PaginationControls({
@@ -18,8 +19,18 @@ export function PaginationControls({
   pageSize,
   onPageChange,
   disabled = false,
+  scrollToTop = true,
 }: PaginationControlsProps) {
   if (totalPages <= 1) return null;
+
+  const handleSelectPage = (nextPage: number) => {
+    const clamped = Math.max(1, Math.min(totalPages, nextPage));
+    if (clamped === page) return;
+    onPageChange(clamped);
+    if (scrollToTop && typeof window !== "undefined") {
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+  };
 
   const pages: (number | "ellipsis")[] = [];
   for (let p = 1; p <= totalPages; p += 1) {
@@ -61,7 +72,7 @@ export function PaginationControls({
       <div className="flex items-center gap-1.5">
         <button
           type="button"
-          onClick={() => onPageChange(Math.max(1, page - 1))}
+          onClick={() => handleSelectPage(page - 1)}
           disabled={disabled || page <= 1}
           aria-label="Página anterior"
           className="inline-flex h-9 items-center gap-1 rounded-full border border-zinc-200 bg-white px-3 text-xs font-semibold text-zinc-700 transition hover:border-violet-300 hover:bg-violet-50 hover:text-violet-800 disabled:cursor-not-allowed disabled:opacity-40"
@@ -83,7 +94,7 @@ export function PaginationControls({
               <button
                 key={entry}
                 type="button"
-                onClick={() => onPageChange(entry)}
+                onClick={() => handleSelectPage(entry)}
                 disabled={disabled}
                 aria-current={entry === page ? "page" : undefined}
                 className={`inline-flex h-9 min-w-9 items-center justify-center rounded-full px-2.5 text-xs font-semibold tabular-nums transition ${
@@ -100,7 +111,7 @@ export function PaginationControls({
 
         <button
           type="button"
-          onClick={() => onPageChange(Math.min(totalPages, page + 1))}
+          onClick={() => handleSelectPage(page + 1)}
           disabled={disabled || page >= totalPages}
           aria-label="Página siguiente"
           className="inline-flex h-9 items-center gap-1 rounded-full border border-zinc-200 bg-white px-3 text-xs font-semibold text-zinc-700 transition hover:border-violet-300 hover:bg-violet-50 hover:text-violet-800 disabled:cursor-not-allowed disabled:opacity-40"
