@@ -80,23 +80,40 @@ export function StoreCatalogClient({
     storeCategories.length > 0 ? storeCategories : initialCategories;
   const meta = storeMeta ?? initialMeta;
 
-  const urlCat = lockedCategory ? "" : (searchParams.get("categoria")?.trim() ?? "");
+  const urlCatRaw = lockedCategory
+    ? ""
+    : (searchParams.get("categoria")?.trim() ?? "");
+  const urlCats = useMemo(() => {
+    if (!urlCatRaw) return [];
+    return Array.from(
+      new Set(
+        urlCatRaw
+          .split(",")
+          .map((s) => s.trim())
+          .filter(Boolean)
+      )
+    );
+  }, [urlCatRaw]);
   const urlQ = searchParams.get("q")?.trim() ?? "";
+  const urlMaxRaw = Number(searchParams.get("max") ?? "0");
+  const urlMaxPrice =
+    Number.isFinite(urlMaxRaw) && urlMaxRaw > 0 ? Math.round(urlMaxRaw) : 0;
   const urlOffers = searchParams.get("ofertas") === "1";
   const urlAffiliates = searchParams.get("afiliados") === "1";
   const urlSort = parseSort(searchParams.get("orden"));
-  const urlKey = `${lockedCategory ?? ""}|${urlCat}|${urlQ}|${urlOffers ? "1" : "0"}|${urlAffiliates ? "1" : "0"}|${urlSort}`;
+  const urlKey = `${lockedCategory ?? ""}|${urlCats.join(",")}|${urlQ}|${urlMaxPrice}|${urlOffers ? "1" : "0"}|${urlAffiliates ? "1" : "0"}|${urlSort}`;
 
   const urlFilters = useMemo<FilterState>(
     () => ({
       ...DEFAULT_FILTERS,
       q: urlQ,
-      cats: urlCat ? [urlCat] : [],
+      cats: urlCats,
+      maxPrice: urlMaxPrice,
       onlyOffers: urlOffers,
       onlyAffiliates: urlAffiliates,
       sort: urlSort,
     }),
-    [urlCat, urlQ, urlOffers, urlAffiliates, urlSort]
+    [urlCats, urlQ, urlMaxPrice, urlOffers, urlAffiliates, urlSort]
   );
 
   const [override, setOverride] = useState<{
@@ -188,20 +205,40 @@ export function StoreCatalogClient({
     ? `/tienda/categoria/${encodeURIComponent(lockedCategory)}`
     : "/tienda";
 
-  const updateUrl = (next: FilterState) => {
+  const buildQueryString = (
+    next: FilterState,
+    includeCategories: boolean
+  ) => {
     const params = new URLSearchParams();
-    if (!lockedCategory && next.cats.length === 1) {
-      params.set("categoria", next.cats[0]);
+    if (includeCategories && next.cats.length > 0) {
+      params.set("categoria", next.cats.join(","));
     }
     if (next.q.trim()) params.set("q", next.q.trim());
+    if (next.maxPrice > 0) params.set("max", String(Math.round(next.maxPrice)));
     if (next.onlyOffers) params.set("ofertas", "1");
     if (next.onlyAffiliates) params.set("afiliados", "1");
     if (next.sort !== "recientes") params.set("orden", next.sort);
-    const qs = params.toString();
+    return params.toString();
+  };
+
+  const updateUrl = (next: FilterState) => {
+    const qs = buildQueryString(next, !lockedCategory);
     router.replace(qs ? `${basePath}?${qs}` : basePath, { scroll: false });
   };
 
   const toggleCategory = (slug: string) => {
+    if (lockedCategory) {
+      if (slug === lockedCategory) {
+        const qs = buildQueryString({ ...filters, cats: [] }, false);
+        router.push(qs ? `/tienda?${qs}` : "/tienda");
+        return;
+      }
+      const nextCats = [lockedCategory, slug];
+      const qs = buildQueryString({ ...filters, cats: nextCats }, true);
+      router.push(qs ? `/tienda?${qs}` : "/tienda");
+      return;
+    }
+
     const exists = filters.cats.includes(slug);
     const nextCats = exists
       ? filters.cats.filter((c) => c !== slug)
@@ -437,241 +474,229 @@ export function StoreCatalogClient({
         )}
       </section>
 
-      {/* Sidebar lateral de filtros (estilo NOVA MODA) */}
-      {showFilters && (
+      {/* Sidebar lateral de filtros (estilo NOVA MODA, con animación suave) */}
+      <div
+        className={`fixed inset-0 z-[60] flex transition-[visibility] duration-300 ${
+          showFilters ? "visible" : "pointer-events-none invisible"
+        }`}
+        role="dialog"
+        aria-modal={showFilters ? "true" : undefined}
+        aria-hidden={!showFilters}
+        aria-label="Filtros de la tienda"
+      >
         <div
-          className="fixed inset-0 z-[60] flex"
-          role="dialog"
-          aria-modal="true"
-          aria-label="Filtros de la tienda"
-        >
-          <div
-            aria-hidden="true"
-            onClick={() => setShowFilters(false)}
-            className="fixed inset-0 bg-zinc-950/50 backdrop-blur-[2px]"
-          />
+          aria-hidden="true"
+          onClick={() => setShowFilters(false)}
+          className={`fixed inset-0 bg-zinc-950/50 backdrop-blur-[2px] transition-opacity duration-300 ease-out ${
+            showFilters ? "opacity-100" : "opacity-0"
+          }`}
+        />
 
-          <aside className="relative z-10 flex h-full w-[88%] max-w-sm flex-col bg-white shadow-2xl">
-            <div className="flex items-center justify-between border-b border-zinc-200 px-5 py-4">
-              <div className="flex items-center gap-2">
-                <SlidersHorizontal className="h-4 w-4 text-[#6018F8]" />
-                <h2 className="text-sm font-bold text-zinc-950">Filtros</h2>
-                {activeCount > 0 && (
-                  <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-[#6018F8] px-1.5 text-[10px] font-bold text-white">
-                    {activeCount}
-                  </span>
-                )}
-              </div>
-              <div className="flex items-center gap-2">
-                {hasAnyFilter && (
-                  <button
-                    type="button"
-                    onClick={resetFilters}
-                    className="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-semibold text-zinc-500 transition hover:bg-zinc-100 hover:text-zinc-900"
-                  >
-                    <RotateCcw className="h-3 w-3" />
-                    Limpiar
-                  </button>
-                )}
+        <aside
+          className={`relative z-10 flex h-full w-[88%] max-w-sm flex-col bg-white shadow-2xl transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] will-change-transform ${
+            showFilters ? "translate-x-0" : "-translate-x-full"
+          }`}
+        >
+          <div className="flex items-center justify-between border-b border-zinc-200 px-5 py-4">
+            <div className="flex items-center gap-2">
+              <SlidersHorizontal className="h-4 w-4 text-[#6018F8]" />
+              <h2 className="text-sm font-bold text-zinc-950">Filtros</h2>
+              {activeCount > 0 && (
+                <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-[#6018F8] px-1.5 text-[10px] font-bold text-white">
+                  {activeCount}
+                </span>
+              )}
+            </div>
+            <div className="flex items-center gap-2">
+              {hasAnyFilter && (
                 <button
                   type="button"
-                  onClick={() => setShowFilters(false)}
-                  aria-label="Cerrar filtros"
-                  className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-zinc-200 text-zinc-600 transition hover:bg-zinc-100 hover:text-zinc-950"
+                  onClick={resetFilters}
+                  className="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-semibold text-zinc-500 transition hover:bg-zinc-100 hover:text-zinc-900"
                 >
-                  <X className="h-4 w-4" />
+                  <RotateCcw className="h-3 w-3" />
+                  Limpiar
                 </button>
-              </div>
-            </div>
-
-            <div className="flex-1 space-y-6 overflow-y-auto px-5 py-5">
-              {/* Categorías */}
-              {categories.length > 0 && (
-                <div>
-                  <p className="mb-2.5 text-xs font-bold uppercase tracking-[0.14em] text-zinc-500">
-                    Categoría
-                  </p>
-                  {lockedCategory ? (
-                    <div className="flex flex-wrap gap-2">
-                      <Link
-                        href="/tienda"
-                        onClick={() => setShowFilters(false)}
-                        className="rounded-full border border-zinc-200 bg-white px-3.5 py-1.5 text-xs font-semibold text-zinc-700 transition hover:border-violet-300 hover:bg-violet-50 hover:text-violet-800"
-                      >
-                        Todo
-                      </Link>
-                      {categories.map((cat) => {
-                        const selected = lockedCategory === cat.slug;
-                        return (
-                          <Link
-                            key={cat.apiId}
-                            href={`/tienda/categoria/${encodeURIComponent(cat.slug)}`}
-                            onClick={() => setShowFilters(false)}
-                            className={`rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${
-                              selected
-                                ? "bg-[#6018F8] text-white shadow-xs shadow-violet-600/25"
-                                : "border border-zinc-200 bg-white text-zinc-700 hover:border-violet-300 hover:bg-violet-50 hover:text-violet-800"
-                            }`}
-                          >
-                            {cat.name}
-                          </Link>
-                        );
-                      })}
-                    </div>
-                  ) : (
-                    <div className="flex flex-wrap gap-2">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          const next: FilterState = { ...filters, cats: [] };
-                          setFilters(next);
-                          updateUrl(next);
-                        }}
-                        aria-pressed={filters.cats.length === 0}
-                        className={`rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${
-                          filters.cats.length === 0
-                            ? "bg-zinc-950 text-white shadow-xs"
-                            : "border border-zinc-200 bg-white text-zinc-700 hover:border-violet-300"
-                        }`}
-                      >
-                        Todo
-                      </button>
-                      {categories.map((cat) => {
-                        const checked = filters.cats.includes(cat.slug);
-                        return (
-                          <button
-                            key={cat.apiId}
-                            type="button"
-                            onClick={() => toggleCategory(cat.slug)}
-                            aria-pressed={checked}
-                            className={`rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${
-                              checked
-                                ? "bg-[#6018F8] text-white shadow-xs shadow-violet-600/25"
-                                : "border border-zinc-200 bg-white text-zinc-700 hover:border-violet-300 hover:bg-violet-50 hover:text-violet-800"
-                            }`}
-                          >
-                            {cat.name}
-                          </button>
-                        );
-                      })}
-                    </div>
-                  )}
-                </div>
               )}
-
-              {/* Precio máximo */}
-              <div>
-                <div className="mb-2.5 flex items-center justify-between gap-2">
-                  <label
-                    htmlFor="sidebar-max-price-range"
-                    className="text-xs font-bold uppercase tracking-[0.14em] text-zinc-500"
-                  >
-                    Precio máximo
-                  </label>
-                  <span className="text-xs font-semibold text-violet-700 tabular-nums">
-                    {filters.maxPrice > 0
-                      ? `Hasta ${formatPrice(filters.maxPrice)}`
-                      : "Sin límite"}
-                  </span>
-                </div>
-                <input
-                  id="sidebar-max-price-range"
-                  type="range"
-                  min={0}
-                  max={ceiling}
-                  step={Math.max(5, Math.round(ceiling / 40))}
-                  value={filters.maxPrice}
-                  onChange={(e) =>
-                    setFilters((prev) => ({
-                      ...prev,
-                      maxPrice: Number(e.target.value),
-                    }))
-                  }
-                  className="w-full accent-[#6018F8]"
-                />
-                <div className="mt-1 flex justify-between text-[11px] text-zinc-500 tabular-nums">
-                  <span>Sin límite</span>
-                  <span>{formatPrice(ceiling)}</span>
-                </div>
-              </div>
-
-              {/* Otros */}
-              <div>
-                <p className="mb-2.5 text-xs font-bold uppercase tracking-[0.14em] text-zinc-500">
-                  Otros
-                </p>
-                <div className="space-y-2.5">
-                  <label className="flex cursor-pointer items-center justify-between rounded-xl border border-zinc-200 bg-zinc-50/70 px-3.5 py-2.5 text-xs font-semibold text-zinc-800">
-                    <span className="inline-flex items-center gap-2">
-                      <Tag className="h-3.5 w-3.5 text-rose-600" />
-                      Solo ofertas
-                    </span>
-                    <input
-                      type="checkbox"
-                      checked={filters.onlyOffers}
-                      onChange={toggleOffers}
-                      className="h-4 w-4 rounded accent-rose-600"
-                    />
-                  </label>
-                  <label className="flex cursor-pointer items-center justify-between rounded-xl border border-zinc-200 bg-zinc-50/70 px-3.5 py-2.5 text-xs font-semibold text-zinc-800">
-                    <span className="inline-flex items-center gap-2">
-                      <Handshake className="h-3.5 w-3.5 text-emerald-600" />
-                      Con comisión de afiliados
-                    </span>
-                    <input
-                      type="checkbox"
-                      checked={filters.onlyAffiliates}
-                      onChange={toggleAffiliates}
-                      className="h-4 w-4 rounded accent-emerald-600"
-                    />
-                  </label>
-                </div>
-              </div>
-
-              {/* Ordenar por */}
-              <div>
-                <label
-                  htmlFor="sidebar-sort-select"
-                  className="mb-2.5 block text-xs font-bold uppercase tracking-[0.14em] text-zinc-500"
-                >
-                  Ordenar por
-                </label>
-                <select
-                  id="sidebar-sort-select"
-                  value={filters.sort}
-                  onChange={(e) => {
-                    const next: FilterState = {
-                      ...filters,
-                      sort: parseSort(e.target.value),
-                    };
-                    setFilters(next);
-                    updateUrl(next);
-                  }}
-                  className="h-10 w-full rounded-full border border-zinc-200 bg-white px-4 text-xs font-semibold text-zinc-800 transition focus:border-violet-500 focus:outline-none focus:ring-2 focus:ring-violet-500/20"
-                >
-                  {SORT_OPTIONS.map((opt) => (
-                    <option key={opt.id} value={opt.id}>
-                      {opt.label}
-                    </option>
-                  ))}
-                </select>
-              </div>
-            </div>
-
-            <div className="border-t border-zinc-200 bg-white px-5 py-4">
               <button
                 type="button"
                 onClick={() => setShowFilters(false)}
-                className="inline-flex h-11 w-full items-center justify-center rounded-full bg-[#6018F8] px-5 text-sm font-semibold text-white shadow-sm shadow-violet-600/25 transition hover:bg-[#5010E8]"
+                aria-label="Cerrar filtros"
+                className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-zinc-200 text-zinc-600 transition hover:bg-zinc-100 hover:text-zinc-950"
               >
-                {typeof visibleTotalItems === "number"
-                  ? `Ver ${visibleTotalItems} ${visibleTotalItems === 1 ? "producto" : "productos"}`
-                  : "Ver resultados"}
+                <X className="h-4 w-4" />
               </button>
             </div>
-          </aside>
-        </div>
-      )}
+          </div>
+
+          <div className="flex-1 space-y-6 overflow-y-auto px-5 py-5">
+            {/* Categorías (selección múltiple) */}
+            {categories.length > 0 && (
+              <div>
+                <p className="mb-2.5 text-xs font-bold uppercase tracking-[0.14em] text-zinc-500">
+                  Categoría
+                </p>
+                <div className="flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (lockedCategory) {
+                        const qs = buildQueryString(
+                          { ...filters, cats: [] },
+                          false
+                        );
+                        router.push(qs ? `/tienda?${qs}` : "/tienda");
+                        return;
+                      }
+                      const next: FilterState = { ...filters, cats: [] };
+                      setFilters(next);
+                      updateUrl(next);
+                    }}
+                    aria-pressed={!lockedCategory && filters.cats.length === 0}
+                    className={`rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${
+                      !lockedCategory && filters.cats.length === 0
+                        ? "bg-zinc-950 text-white shadow-xs"
+                        : "border border-zinc-200 bg-white text-zinc-700 hover:border-violet-300"
+                    }`}
+                  >
+                    Todo
+                  </button>
+                  {categories.map((cat) => {
+                    const checked =
+                      lockedCategory === cat.slug ||
+                      filters.cats.includes(cat.slug);
+                    return (
+                      <button
+                        key={cat.apiId}
+                        type="button"
+                        onClick={() => toggleCategory(cat.slug)}
+                        aria-pressed={checked}
+                        className={`rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${
+                          checked
+                            ? "bg-[#6018F8] text-white shadow-xs shadow-violet-600/25"
+                            : "border border-zinc-200 bg-white text-zinc-700 hover:border-violet-300 hover:bg-violet-50 hover:text-violet-800"
+                        }`}
+                      >
+                        {cat.name}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
+            {/* Precio máximo */}
+            <div>
+              <div className="mb-2.5 flex items-center justify-between gap-2">
+                <label
+                  htmlFor="sidebar-max-price-range"
+                  className="text-xs font-bold uppercase tracking-[0.14em] text-zinc-500"
+                >
+                  Precio máximo
+                </label>
+                <span className="text-xs font-semibold text-violet-700 tabular-nums">
+                  {filters.maxPrice > 0
+                    ? `Hasta ${formatPrice(filters.maxPrice)}`
+                    : "Sin límite"}
+                </span>
+              </div>
+              <input
+                id="sidebar-max-price-range"
+                type="range"
+                min={0}
+                max={ceiling}
+                step={Math.max(5, Math.round(ceiling / 40))}
+                value={filters.maxPrice}
+                onChange={(e) =>
+                  setFilters((prev) => ({
+                    ...prev,
+                    maxPrice: Number(e.target.value),
+                  }))
+                }
+                className="w-full accent-[#6018F8]"
+              />
+              <div className="mt-1 flex justify-between text-[11px] text-zinc-500 tabular-nums">
+                <span>Sin límite</span>
+                <span>{formatPrice(ceiling)}</span>
+              </div>
+            </div>
+
+            {/* Otros */}
+            <div>
+              <p className="mb-2.5 text-xs font-bold uppercase tracking-[0.14em] text-zinc-500">
+                Otros
+              </p>
+              <div className="space-y-2.5">
+                <label className="flex cursor-pointer items-center justify-between rounded-xl border border-zinc-200 bg-zinc-50/70 px-3.5 py-2.5 text-xs font-semibold text-zinc-800">
+                  <span className="inline-flex items-center gap-2">
+                    <Tag className="h-3.5 w-3.5 text-rose-600" />
+                    Solo ofertas
+                  </span>
+                  <input
+                    type="checkbox"
+                    checked={filters.onlyOffers}
+                    onChange={toggleOffers}
+                    className="h-4 w-4 rounded accent-rose-600"
+                  />
+                </label>
+                <label className="flex cursor-pointer items-center justify-between rounded-xl border border-zinc-200 bg-zinc-50/70 px-3.5 py-2.5 text-xs font-semibold text-zinc-800">
+                  <span className="inline-flex items-center gap-2">
+                    <Handshake className="h-3.5 w-3.5 text-emerald-600" />
+                    Con comisión de afiliados
+                  </span>
+                  <input
+                    type="checkbox"
+                    checked={filters.onlyAffiliates}
+                    onChange={toggleAffiliates}
+                    className="h-4 w-4 rounded accent-emerald-600"
+                  />
+                </label>
+              </div>
+            </div>
+
+            {/* Ordenar por */}
+            <div>
+              <label
+                htmlFor="sidebar-sort-select"
+                className="mb-2.5 block text-xs font-bold uppercase tracking-[0.14em] text-zinc-500"
+              >
+                Ordenar por
+              </label>
+              <select
+                id="sidebar-sort-select"
+                value={filters.sort}
+                onChange={(e) => {
+                  const next: FilterState = {
+                    ...filters,
+                    sort: parseSort(e.target.value),
+                  };
+                  setFilters(next);
+                  updateUrl(next);
+                }}
+                className="h-10 w-full rounded-full border border-zinc-200 bg-white px-4 text-xs font-semibold text-zinc-800 transition focus:border-violet-500 focus:outline-none focus:ring-2 focus:ring-violet-500/20"
+              >
+                {SORT_OPTIONS.map((opt) => (
+                  <option key={opt.id} value={opt.id}>
+                    {opt.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+
+          <div className="border-t border-zinc-200 bg-white px-5 py-4">
+            <button
+              type="button"
+              onClick={() => setShowFilters(false)}
+              className="inline-flex h-11 w-full items-center justify-center rounded-full bg-[#6018F8] px-5 text-sm font-semibold text-white shadow-sm shadow-violet-600/25 transition hover:bg-[#5010E8]"
+            >
+              {typeof visibleTotalItems === "number"
+                ? `Ver ${visibleTotalItems} ${visibleTotalItems === 1 ? "producto" : "productos"}`
+                : "Ver resultados"}
+            </button>
+          </div>
+        </aside>
+      </div>
 
       {/* Resumen de resultados */}
       <div
