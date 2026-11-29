@@ -7,12 +7,14 @@ import {
   ExternalLink,
   Handshake,
   Link2,
+  ListChecks,
   Loader2,
   MessageCircle,
   Store,
   UserCheck,
 } from "lucide-react";
 import { toast } from "sonner";
+import { FacebookIcon, WhatsAppIcon } from "@/components/store/ShareModal";
 import {
   updateAdminSellerProfile,
   type AdminSellerProfile,
@@ -27,6 +29,11 @@ import {
   sanitizeHandleInput,
   sanitizeReferralCodeInput,
 } from "@/lib/store/referral";
+import {
+  buildFacebookShareUrl,
+  buildPublicationShareMessage,
+  buildWhatsAppShareUrl,
+} from "@/lib/store/share";
 import { normalizeWhatsAppPhone } from "@/lib/store/whatsapp";
 
 interface SellerLinkTabProps {
@@ -35,6 +42,7 @@ interface SellerLinkTabProps {
   available: boolean;
   loading: boolean;
   onUpdated: (profile: AdminSellerProfile) => void;
+  onOpenShareSelection?: () => void;
 }
 
 export function SellerLinkTab({
@@ -43,6 +51,7 @@ export function SellerLinkTab({
   available,
   loading,
   onUpdated,
+  onOpenShareSelection,
 }: SellerLinkTabProps) {
   const [displayName, setDisplayName] = useState(profile?.displayName ?? "");
   const [handle, setHandle] = useState(profile?.handle ?? "");
@@ -337,18 +346,30 @@ export function SellerLinkTab({
 
         {activeHandle ? (
           <div className="space-y-3">
+            {onOpenShareSelection && (
+              <button
+                type="button"
+                onClick={onOpenShareSelection}
+                className="flex w-full items-center justify-center gap-2 rounded-2xl bg-[#6018F8] px-4 py-2.5 text-xs font-bold text-white shadow-xs transition hover:bg-[#5010E8]"
+              >
+                <ListChecks className="h-4 w-4" />
+                Elegir productos específicos para una publicación
+              </button>
+            )}
             {[
               {
                 label: "Mi tienda / perfil de vendedor",
                 icon: Store,
                 url: buildSellerProfileUrl(activeHandle),
                 href: `/tienda/vendedor/${encodeURIComponent(activeHandle)}`,
+                isAffiliateShowcase: false,
               },
               {
                 label: "Mi vitrina de afiliados (?aff=)",
                 icon: Handshake,
                 url: buildAffiliateShowcaseUrl(activeHandle),
                 href: `/tienda/vendedor/${encodeURIComponent(activeHandle)}?tab=afiliados&aff=${encodeURIComponent(activeHandle)}`,
+                isAffiliateShowcase: true,
               },
               ...(isSuperAdmin && activeLegacyCode
                 ? [
@@ -357,11 +378,22 @@ export function SellerLinkTab({
                       icon: Link2,
                       url: buildShareReferralUrl(activeLegacyCode, "/tienda"),
                       href: `/tienda?v=${encodeURIComponent(activeLegacyCode)}`,
+                      isAffiliateShowcase: false,
                     },
                   ]
                 : []),
             ].map((item) => {
               const Icon = item.icon;
+              const sellerLabel =
+                profile?.displayName?.trim() || `@${activeHandle}`;
+              const shareText = buildPublicationShareMessage(
+                {
+                  sellerName: sellerLabel,
+                  isSelection: false,
+                  isAffiliateShowcase: item.isAffiliateShowcase,
+                },
+                item.url
+              );
               return (
                 <div
                   key={item.label}
@@ -374,13 +406,36 @@ export function SellerLinkTab({
                   <p className="mt-1 break-all font-mono text-xs text-zinc-900">
                     {item.url}
                   </p>
-                  <div className="mt-2.5 flex flex-wrap items-center gap-2">
+                  <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
+                    <a
+                      href={buildWhatsAppShareUrl(shareText)}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1 rounded-full bg-[#25D366] px-3 py-1 text-xs font-bold text-white transition hover:bg-[#1FB858]"
+                    >
+                      <WhatsAppIcon className="h-3 w-3" />
+                      WhatsApp
+                    </a>
+                    <a
+                      href={buildFacebookShareUrl(
+                        item.url,
+                        item.isAffiliateShowcase
+                          ? `Productos recomendados por ${sellerLabel}`
+                          : `Catálogo de ${sellerLabel} en Deve Tienda`
+                      )}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1 rounded-full bg-[#1877F2] px-3 py-1 text-xs font-bold text-white transition hover:bg-[#1465CE]"
+                    >
+                      <FacebookIcon className="h-3 w-3" />
+                      Facebook
+                    </a>
                     <button
                       type="button"
                       onClick={() =>
                         void copyUrl(item.url, `${item.label} copiado`)
                       }
-                      className="inline-flex items-center gap-1.5 rounded-full border border-violet-200 bg-white px-3 py-1 text-xs font-semibold text-violet-800 hover:bg-violet-50"
+                      className="inline-flex items-center gap-1 rounded-full border border-violet-200 bg-white px-3 py-1 text-xs font-semibold text-violet-800 hover:bg-violet-50"
                     >
                       <Copy className="h-3 w-3" />
                       Copiar

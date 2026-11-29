@@ -8,13 +8,13 @@ import {
   Bell,
   Boxes,
   ClipboardList,
-  Copy,
   ExternalLink,
   FolderTree,
   Handshake,
   Loader2,
   LogOut,
   RefreshCw,
+  Share2,
   ShieldAlert,
   ShieldCheck,
   Store,
@@ -22,6 +22,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { CompleteProfileModal } from "@/components/store/CompleteProfileModal";
+import { SharePublicationModal } from "@/components/store/SharePublicationModal";
 import { AffiliationsTab } from "@/components/store/admin/AffiliationsTab";
 import { CategoriesAdminTab } from "@/components/store/admin/CategoriesAdminTab";
 import { ModerationTab } from "@/components/store/admin/ModerationTab";
@@ -50,7 +51,6 @@ import {
   fetchStoreCategoriesRaw,
   type ApiCategory,
 } from "@/lib/store/powergy-api";
-import { buildSellerProfileUrl, normalizeHandle } from "@/lib/store/referral";
 import { getSupabaseClient } from "@/lib/store/supabase";
 
 type AdminTab =
@@ -172,6 +172,17 @@ export function AdminDashboard() {
   const [previewImage, setPreviewImage] = useState<PreviewImageData | null>(
     null
   );
+  const [sharePubState, setSharePubState] = useState<{
+    open: boolean;
+    mode: "all" | "selected";
+    source: "own" | "affiliate";
+    selectedIds: string[];
+  }>({
+    open: false,
+    mode: "all",
+    source: "own",
+    selectedIds: [],
+  });
   const [productImages, setProductImages] = useState<Record<string, string>>(
     {}
   );
@@ -387,21 +398,21 @@ export function AdminDashboard() {
     if (syncStorefront) reloadCatalog();
   }, []);
 
-  const copyMyStoreUrl = async () => {
-    const clean = normalizeHandle(sellerProfile?.handle);
-    if (!clean) {
-      setActiveTab("enlace");
-      toast.info("Configura primero tu @usuario en «Mi perfil».");
-      return;
-    }
-    const url = buildSellerProfileUrl(clean);
-    try {
-      await navigator.clipboard.writeText(url);
-      toast.success("Enlace de tu tienda copiado", { description: url });
-    } catch {
-      toast.info("Tu enlace:", { description: url });
-    }
-  };
+  const openSharePublication = useCallback(
+    (opts?: {
+      mode?: "all" | "selected";
+      source?: "own" | "affiliate";
+      selectedIds?: string[];
+    }) => {
+      setSharePubState({
+        open: true,
+        mode: opts?.mode ?? "all",
+        source: opts?.source ?? "own",
+        selectedIds: opts?.selectedIds ?? [],
+      });
+    },
+    []
+  );
 
   if (initializing) {
     return (
@@ -658,10 +669,10 @@ export function AdminDashboard() {
         <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
-            onClick={() => void copyMyStoreUrl()}
+            onClick={() => openSharePublication({ mode: "all", source: "own" })}
             className="inline-flex h-9 items-center gap-1.5 rounded-full border border-violet-200 bg-violet-50 px-3.5 text-xs font-semibold text-violet-800 transition hover:bg-violet-100"
           >
-            <Copy className="h-3.5 w-3.5" />
+            <Share2 className="h-3.5 w-3.5" />
             Compartir mi tienda
           </button>
           <button
@@ -820,6 +831,13 @@ export function AdminDashboard() {
           onTotalUpdated={setTotalProductsCount}
           onImagesDiscovered={mergeProductImages}
           onPreviewImage={setPreviewImage}
+          onSharePublication={(selectedIds) =>
+            openSharePublication({
+              mode: selectedIds && selectedIds.length > 0 ? "selected" : "all",
+              source: "own",
+              selectedIds: selectedIds ?? [],
+            })
+          }
           onGoToCategories={
             isSuperAdmin ? () => setActiveTab("categorias") : undefined
           }
@@ -832,6 +850,13 @@ export function AdminDashboard() {
           sellerProfile={sellerProfile}
           refreshTick={refreshTick}
           onPreviewImage={setPreviewImage}
+          onSharePublication={(selectedIds) =>
+            openSharePublication({
+              mode: selectedIds && selectedIds.length > 0 ? "selected" : "all",
+              source: "affiliate",
+              selectedIds: selectedIds ?? [],
+            })
+          }
           onMutated={() => triggerReload(false)}
         />
       )}
@@ -892,12 +917,28 @@ export function AdminDashboard() {
           available={true}
           loading={loadingProfile}
           onUpdated={setSellerProfile}
+          onOpenShareSelection={() =>
+            openSharePublication({ mode: "selected", source: "own" })
+          }
         />
       )}
 
       <ImagePreviewModal
         image={previewImage}
         onClose={() => setPreviewImage(null)}
+      />
+
+      <SharePublicationModal
+        open={sharePubState.open}
+        onClose={() =>
+          setSharePubState((prev) => ({ ...prev, open: false }))
+        }
+        token={token}
+        sellerProfile={sellerProfile}
+        initialMode={sharePubState.mode}
+        initialSource={sharePubState.source}
+        initialSelectedIds={sharePubState.selectedIds}
+        onRequireHandle={() => setActiveTab("enlace")}
       />
     </div>
   );

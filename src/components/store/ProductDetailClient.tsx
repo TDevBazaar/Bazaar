@@ -14,6 +14,7 @@ import {
   Loader2,
   MessageCircle,
   PackageOpen,
+  Share2,
   ShieldCheck,
   ShoppingCart,
   Sparkles,
@@ -31,6 +32,11 @@ import { LazyImage } from "@/components/store/LazyImage";
 import { ProductCard } from "@/components/store/ProductCard";
 import { QuantityStepper } from "@/components/store/QuantityStepper";
 import {
+  FacebookIcon,
+  ShareModal,
+  WhatsAppIcon,
+} from "@/components/store/ShareModal";
+import {
   fetchMyAffiliatedProductIds,
   isProfileComplete,
   registerCurrentSeller,
@@ -46,6 +52,13 @@ import {
   type ProductView,
 } from "@/lib/store/powergy-api";
 import { buildAffiliateProductUrl } from "@/lib/store/referral";
+import {
+  buildFacebookShareUrl,
+  buildProductShareMessage,
+  buildProductShareUrl,
+  buildSharePreviewImagePath,
+  buildWhatsAppShareUrl,
+} from "@/lib/store/share";
 import { getSupabaseClient } from "@/lib/store/supabase";
 import { buildStoreWhatsAppUrl } from "@/lib/store/whatsapp";
 
@@ -80,6 +93,7 @@ export function ProductDetailClient({
   const [affiliatedIds, setAffiliatedIds] = useState<string[]>([]);
   const [affiliating, setAffiliating] = useState(false);
   const [profileModalOpen, setProfileModalOpen] = useState(false);
+  const [shareOpen, setShareOpen] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -299,6 +313,37 @@ export function ProductDetailClient({
     )}). ¿Tienes disponibilidad?`,
     product.owner?.whatsAppPhone ?? null
   );
+
+  const shareAffiliateHandle =
+    isAffiliated && viewerProfile?.handle ? viewerProfile.handle : null;
+  const productShareUrl = buildProductShareUrl(product.slug || product.id, {
+    affiliateHandle: shareAffiliateHandle,
+  });
+  const productShareMessage = buildProductShareMessage(
+    {
+      name: product.name,
+      price: product.price,
+      originalPrice: product.originalPrice,
+      discountPercent: product.discountPercent,
+      categoryName: product.categoryName,
+    },
+    productShareUrl
+  );
+  const productShareQuote = `${product.name} (${formatPriceLabel(product.price)}) en Deve Tienda`;
+
+  const copyProductShareLink = async () => {
+    try {
+      await navigator.clipboard.writeText(productShareUrl);
+      toast.success(
+        shareAffiliateHandle
+          ? "Enlace de afiliado copiado"
+          : "Enlace del producto copiado",
+        { description: productShareUrl }
+      );
+    } catch {
+      toast.info("Enlace del producto:", { description: productShareUrl });
+    }
+  };
 
   return (
     <div className="mx-auto max-w-6xl px-4 pb-20 pt-6 sm:px-6 sm:pt-8 lg:px-8">
@@ -604,6 +649,57 @@ export function ProductDetailClient({
                 Consultar al vendedor
               </a>
             </div>
+
+            {/* Compartir producto por WhatsApp, Facebook o enlace */}
+            <div className="rounded-2xl border border-zinc-200/80 bg-zinc-50/70 p-3.5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="inline-flex items-center gap-1.5 text-xs font-bold text-zinc-800">
+                  <Share2 className="h-3.5 w-3.5 text-[#6018F8]" />
+                  Compartir este producto
+                </p>
+                {shareAffiliateHandle && (
+                  <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2 py-0.5 text-[10.5px] font-bold text-emerald-800">
+                    <Handshake className="h-3 w-3" />
+                    Con tu enlace de afiliado
+                  </span>
+                )}
+              </div>
+              <div className="mt-2.5 flex flex-wrap items-center gap-2">
+                <a
+                  href={buildWhatsAppShareUrl(productShareMessage)}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex h-9 items-center gap-1.5 rounded-full bg-[#25D366] px-3.5 text-xs font-bold text-white shadow-2xs transition hover:bg-[#1FB858]"
+                >
+                  <WhatsAppIcon className="h-3.5 w-3.5" />
+                  WhatsApp
+                </a>
+                <a
+                  href={buildFacebookShareUrl(productShareUrl, productShareQuote)}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex h-9 items-center gap-1.5 rounded-full bg-[#1877F2] px-3.5 text-xs font-bold text-white shadow-2xs transition hover:bg-[#1465CE]"
+                >
+                  <FacebookIcon className="h-3.5 w-3.5" />
+                  Facebook
+                </a>
+                <button
+                  type="button"
+                  onClick={() => void copyProductShareLink()}
+                  className="inline-flex h-9 items-center gap-1.5 rounded-full border border-zinc-200 bg-white px-3.5 text-xs font-semibold text-zinc-800 transition hover:border-violet-300 hover:bg-violet-50 hover:text-violet-800"
+                >
+                  <Copy className="h-3.5 w-3.5" />
+                  Copiar enlace
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setShareOpen(true)}
+                  className="inline-flex h-9 items-center gap-1 rounded-full border border-zinc-200 bg-white px-3 text-xs font-semibold text-zinc-600 transition hover:bg-zinc-100"
+                >
+                  Más opciones
+                </button>
+              </div>
+            </div>
           </div>
         </div>
       </div>
@@ -650,6 +746,21 @@ export function ProductDetailClient({
       <ImagePreviewModal
         image={previewImage}
         onClose={() => setPreviewImage(null)}
+      />
+
+      <ShareModal
+        open={shareOpen}
+        onClose={() => setShareOpen(false)}
+        title={product.name}
+        subtitle={`${formatPriceLabel(product.price)} · ${product.categoryName}`}
+        url={productShareUrl}
+        message={productShareMessage}
+        quote={productShareQuote}
+        image={product.image}
+        previewImagePath={buildSharePreviewImagePath({
+          product: product.slug || product.id,
+        })}
+        isAffiliateLink={Boolean(shareAffiliateHandle)}
       />
     </div>
   );

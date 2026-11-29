@@ -881,7 +881,7 @@ export function applySellerModerationAction(
     `admin/moderation/sellers/${encodeURIComponent(sellerId)}/action`,
     {
       method: "POST",
-      body: payload,
+      body: { store: STORE_KEY, ...payload },
       token,
     }
   );

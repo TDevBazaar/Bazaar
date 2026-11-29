@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import {
   Copy,
@@ -8,6 +8,7 @@ import {
   Handshake,
   Loader2,
   MessageCircle,
+  Share2,
   Store,
   Trash2,
 } from "lucide-react";
@@ -16,6 +17,7 @@ import {
   ZoomableThumb,
   type PreviewImageData,
 } from "@/components/store/ImagePreviewModal";
+import { ShareModal } from "@/components/store/ShareModal";
 import {
   fetchMyAffiliations,
   unsubscribeAffiliate,
@@ -24,16 +26,18 @@ import {
 } from "@/lib/store/admin-api";
 import { formatPrice, formatPriceLabel } from "@/lib/store/format";
 import { formatCommissionText } from "@/lib/store/powergy-api";
+import { buildAffiliateProductUrl } from "@/lib/store/referral";
 import {
-  buildAffiliateProductUrl,
-  buildAffiliateShowcaseUrl,
-} from "@/lib/store/referral";
+  buildProductShareMessage,
+  buildSharePreviewImagePath,
+} from "@/lib/store/share";
 
 interface AffiliationsTabProps {
   token: string;
   sellerProfile: AdminSellerProfile | null;
   refreshTick: number;
   onPreviewImage: (image: PreviewImageData) => void;
+  onSharePublication?: (selectedIds?: string[]) => void;
   onMutated: () => void;
 }
 
@@ -42,12 +46,15 @@ export function AffiliationsTab({
   sellerProfile,
   refreshTick,
   onPreviewImage,
+  onSharePublication,
   onMutated,
 }: AffiliationsTabProps) {
   const [items, setItems] = useState<MyAffiliationItem[]>([]);
   const [loadedKey, setLoadedKey] = useState("");
   const [errorMsg, setErrorMsg] = useState("");
   const [removingId, setRemovingId] = useState<string | null>(null);
+  const [selectedProductIds, setSelectedProductIds] = useState<string[]>([]);
+  const [sharingItem, setSharingItem] = useState<MyAffiliationItem | null>(null);
 
   const requestKey = `${token}:${refreshTick}`;
   const loading = Boolean(token) && loadedKey !== requestKey;
@@ -62,10 +69,23 @@ export function AffiliationsTab({
       .then((res) => {
         if (!active) return;
         setItems(res);
+        setSelectedProductIds((prev) =>
+          prev.filter((id) =>
+            res.some(
+              (item) =>
+                item.productId === id &&
+                item.productIsActive &&
+                item.allowAffiliates
+            )
+          )
+        );
         setErrorMsg("");
       })
       .catch((err) => {
-        if (!active || (err instanceof DOMException && err.name === "AbortError")) {
+        if (
+          !active ||
+          (err instanceof DOMException && err.name === "AbortError")
+        ) {
           return;
         }
         setErrorMsg(
@@ -86,6 +106,26 @@ export function AffiliationsTab({
 
   const myHandle = sellerProfile?.handle?.trim() ?? "";
 
+  const availableItems = useMemo(
+    () => items.filter((item) => item.productIsActive && item.allowAffiliates),
+    [items]
+  );
+
+  const toggleSelect = (productId: string) => {
+    setSelectedProductIds((prev) =>
+      prev.includes(productId)
+        ? prev.filter((id) => id !== productId)
+        : [...prev, productId]
+    );
+  };
+
+  const toggleSelectAll = () => {
+    const ids = availableItems.map((i) => i.productId);
+    if (ids.length === 0) return;
+    const allSelected = ids.every((id) => selectedProductIds.includes(id));
+    setSelectedProductIds(allSelected ? [] : ids);
+  };
+
   const copyText = async (url: string, label: string) => {
     try {
       await navigator.clipboard.writeText(url);
@@ -101,6 +141,7 @@ export function AffiliationsTab({
     try {
       await unsubscribeAffiliate(token, item.productId);
       setItems((prev) => prev.filter((x) => x.productId !== item.productId));
+      setSelectedProductIds((prev) => prev.filter((id) => id !== item.productId));
       toast.info(`Dejaste de promocionar “${item.productName}”`);
       onMutated();
     } catch (err) {
@@ -114,7 +155,7 @@ export function AffiliationsTab({
 
   return (
     <div className="space-y-4">
-      {/* Banner con vitrina pública de afiliado */}
+      {/* Banner con vitrina pública de afiliado y selección para publicar */}
       <div className="flex flex-col gap-4 rounded-3xl border border-violet-200/80 bg-gradient-to-br from-violet-50/90 via-white to-indigo-50/60 p-5 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <span className="inline-flex items-center gap-1.5 rounded-full bg-white px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-violet-800 shadow-2xs ring-1 ring-violet-200/80">
@@ -125,26 +166,44 @@ export function AffiliationsTab({
             Productos que estás promocionando ({items.length})
           </h2>
           <p className="mt-1 max-w-2xl text-xs leading-relaxed text-zinc-600">
-            Comparte el enlace de cada producto o tu vitrina completa. Cuando un
-            cliente compra desde tu enlace, la comisión queda registrada a tu
-            nombre y recibes una notificación inmediata.
+            Comparte un producto en WhatsApp o Facebook, tu vitrina completa o
+            marca varios artículos para crear una publicación seleccionada con
+            tu enlace de afiliado.
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          {myHandle && (
+          {availableItems.length > 0 && (
             <button
               type="button"
-              onClick={() =>
-                void copyText(
-                  buildAffiliateShowcaseUrl(myHandle),
-                  "Enlace de tu vitrina de afiliados copiado"
-                )
-              }
+              onClick={toggleSelectAll}
+              className="inline-flex h-9 items-center rounded-full border border-zinc-200 bg-white px-3.5 text-xs font-semibold text-zinc-800 hover:bg-zinc-50"
+            >
+              {availableItems.every((i) =>
+                selectedProductIds.includes(i.productId)
+              )
+                ? "Deseleccionar"
+                : `Seleccionar todos (${availableItems.length})`}
+            </button>
+          )}
+          {myHandle && onSharePublication && selectedProductIds.length > 0 && (
+            <button
+              type="button"
+              onClick={() => onSharePublication(selectedProductIds)}
+              className="inline-flex h-9 items-center gap-1.5 rounded-full bg-emerald-600 px-4 text-xs font-semibold text-white shadow-xs transition hover:bg-emerald-700"
+            >
+              <Share2 className="h-3.5 w-3.5" />
+              Compartir seleccionados ({selectedProductIds.length})
+            </button>
+          )}
+          {myHandle && onSharePublication && (
+            <button
+              type="button"
+              onClick={() => onSharePublication([])}
               className="inline-flex h-9 items-center gap-1.5 rounded-full bg-[#6018F8] px-4 text-xs font-semibold text-white shadow-xs transition hover:bg-[#5010E8]"
             >
-              <Copy className="h-3.5 w-3.5" />
-              Copiar mi vitrina
+              <Share2 className="h-3.5 w-3.5" />
+              Compartir mi vitrina
             </button>
           )}
           <Link
@@ -152,7 +211,7 @@ export function AffiliationsTab({
             className="inline-flex h-9 items-center gap-1.5 rounded-full border border-zinc-200 bg-white px-4 text-xs font-semibold text-zinc-800 transition hover:border-violet-300 hover:bg-violet-50 hover:text-violet-800"
           >
             <Store className="h-3.5 w-3.5" />
-            Explorar productos para afiliarme
+            Explorar productos
           </Link>
         </div>
       </div>
@@ -190,6 +249,7 @@ export function AffiliationsTab({
         <ul className="space-y-2.5">
           {items.map((item) => {
             const available = item.productIsActive && item.allowAffiliates;
+            const isSelected = selectedProductIds.includes(item.productId);
             const commissionLabel = formatCommissionText(
               item.commissionType,
               item.commissionValue,
@@ -203,12 +263,23 @@ export function AffiliationsTab({
               <li
                 key={item.id}
                 className={`flex flex-col gap-3 rounded-2xl border bg-white p-3.5 sm:flex-row sm:items-center ${
-                  available
-                    ? "border-zinc-200"
-                    : "border-amber-200 bg-amber-50/40"
+                  !available
+                    ? "border-amber-200 bg-amber-50/40"
+                    : isSelected
+                      ? "border-[#6018F8] ring-1 ring-[#6018F8]/30"
+                      : "border-zinc-200"
                 }`}
               >
                 <div className="flex min-w-0 flex-1 items-center gap-3">
+                  {available && (
+                    <input
+                      type="checkbox"
+                      checked={isSelected}
+                      onChange={() => toggleSelect(item.productId)}
+                      aria-label={`Seleccionar ${item.productName} para compartir`}
+                      className="h-4 w-4 shrink-0 accent-[#6018F8]"
+                    />
+                  )}
                   <ZoomableThumb
                     src={item.primaryImage}
                     alt={item.productName}
@@ -270,19 +341,30 @@ export function AffiliationsTab({
 
                 <div className="flex flex-wrap items-center justify-end gap-1.5 border-t border-zinc-100 pt-2.5 sm:border-t-0 sm:pt-0">
                   {available && shareUrl && (
-                    <button
-                      type="button"
-                      onClick={() =>
-                        void copyText(
-                          shareUrl,
-                          `Enlace de afiliado copiado para “${item.productName}”`
-                        )
-                      }
-                      className="inline-flex h-9 items-center gap-1.5 rounded-full bg-[#6018F8] px-3.5 text-xs font-semibold text-white transition hover:bg-[#5010E8]"
-                    >
-                      <Copy className="h-3.5 w-3.5" />
-                      Copiar enlace
-                    </button>
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => setSharingItem(item)}
+                        className="inline-flex h-9 items-center gap-1.5 rounded-full bg-[#6018F8] px-3.5 text-xs font-semibold text-white transition hover:bg-[#5010E8]"
+                      >
+                        <Share2 className="h-3.5 w-3.5" />
+                        Compartir
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          void copyText(
+                            shareUrl,
+                            `Enlace de afiliado copiado para “${item.productName}”`
+                          )
+                        }
+                        title="Copiar enlace de afiliado"
+                        className="inline-flex h-9 items-center gap-1 rounded-full border border-violet-200 bg-violet-50 px-3 text-xs font-semibold text-violet-800 transition hover:bg-violet-100"
+                      >
+                        <Copy className="h-3.5 w-3.5" />
+                        Copiar
+                      </button>
+                    </>
                   )}
                   <Link
                     href={`/tienda/${encodeURIComponent(item.productSlug)}`}
@@ -309,6 +391,30 @@ export function AffiliationsTab({
             );
           })}
         </ul>
+      )}
+
+      {sharingItem && myHandle && (
+        <ShareModal
+          open={Boolean(sharingItem)}
+          onClose={() => setSharingItem(null)}
+          title={sharingItem.productName}
+          subtitle={`${formatPriceLabel(sharingItem.effectivePriceUsd ?? 0)} · ${sharingItem.categoryName}`}
+          url={buildAffiliateProductUrl(myHandle, sharingItem.productSlug)}
+          message={buildProductShareMessage(
+            {
+              name: sharingItem.productName,
+              price: sharingItem.effectivePriceUsd ?? 0,
+              categoryName: sharingItem.categoryName,
+            },
+            buildAffiliateProductUrl(myHandle, sharingItem.productSlug)
+          )}
+          quote={`${sharingItem.productName} (${formatPriceLabel(sharingItem.effectivePriceUsd ?? 0)}) en Deve Tienda`}
+          image={sharingItem.primaryImage}
+          previewImagePath={buildSharePreviewImagePath({
+            product: sharingItem.productSlug || sharingItem.productId,
+          })}
+          isAffiliateLink={true}
+        />
       )}
     </div>
   );

@@ -15,6 +15,7 @@ import {
   Plus,
   RefreshCw,
   Search,
+  Share2,
   ShieldAlert,
   ShieldCheck,
   SlidersHorizontal,
@@ -31,6 +32,7 @@ import {
   type PreviewImageData,
 } from "@/components/store/ImagePreviewModal";
 import { PaginationControls } from "@/components/store/PaginationControls";
+import { ShareModal } from "@/components/store/ShareModal";
 import {
   buildProductPayloadFromApi,
   createProduct,
@@ -64,6 +66,11 @@ import {
   type ApiCategory,
   type ApiProduct,
 } from "@/lib/store/powergy-api";
+import {
+  buildProductShareMessage,
+  buildProductShareUrl,
+  buildSharePreviewImagePath,
+} from "@/lib/store/share";
 import { STORAGE_BUCKET } from "@/lib/store/supabase";
 
 const ADMIN_PAGE_SIZE = 20;
@@ -124,6 +131,7 @@ interface ProductsAdminTabProps {
   onTotalUpdated: (total: number) => void;
   onImagesDiscovered: (entries: Record<string, string>) => void;
   onPreviewImage: (image: PreviewImageData) => void;
+  onSharePublication?: (selectedIds?: string[]) => void;
   onGoToCategories?: () => void;
 }
 
@@ -167,6 +175,7 @@ export function ProductsAdminTab({
   onTotalUpdated,
   onImagesDiscovered,
   onPreviewImage,
+  onSharePublication,
   onGoToCategories,
 }: ProductsAdminTabProps) {
   const [products, setProducts] = useState<ApiProduct[]>([]);
@@ -176,6 +185,7 @@ export function ProductsAdminTab({
   const [loadedKey, setLoadedKey] = useState("");
   const [errorMsg, setErrorMsg] = useState("");
   const [togglingId, setTogglingId] = useState<string | null>(null);
+  const [sharingProduct, setSharingProduct] = useState<ApiProduct | null>(null);
 
   // Selección y renovación 24h
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
@@ -365,9 +375,17 @@ export function ProductsAdminTab({
     };
   }, [modalOpen, form.image]);
 
-  const renewableOnPage = useMemo(
-    () => products.filter((p) => getRenewalStatus(p, nowMs).canRenew),
-    [products, nowMs]
+  const activeOnPage = useMemo(
+    () => products.filter((p) => p.isActive && !p.moderated_at),
+    [products]
+  );
+
+  const selectedActiveIds = useMemo(
+    () =>
+      selectedIds.filter((id) =>
+        activeOnPage.some((item) => item.id === id)
+      ),
+    [selectedIds, activeOnPage]
   );
 
   const selectedRenewableIds = useMemo(
@@ -385,8 +403,8 @@ export function ProductsAdminTab({
     );
   };
 
-  const toggleSelectAllRenewable = () => {
-    const eligibleIds = renewableOnPage.map((p) => p.id);
+  const toggleSelectAllActive = () => {
+    const eligibleIds = activeOnPage.map((p) => p.id);
     if (eligibleIds.length === 0) return;
     const allSelected = eligibleIds.every((id) => selectedIds.includes(id));
     setSelectedIds(allSelected ? [] : eligibleIds);
@@ -790,15 +808,25 @@ export function ProductsAdminTab({
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          {renewableOnPage.length > 0 && (
+          {activeOnPage.length > 0 && (
             <button
               type="button"
-              onClick={toggleSelectAllRenewable}
+              onClick={toggleSelectAllActive}
               className="inline-flex h-9 items-center rounded-full border border-emerald-300 bg-white px-3 text-xs font-semibold text-emerald-900 hover:bg-emerald-50"
             >
-              {renewableOnPage.every((p) => selectedIds.includes(p.id))
+              {activeOnPage.every((p) => selectedIds.includes(p.id))
                 ? "Deseleccionar"
-                : `Seleccionar listos (${renewableOnPage.length})`}
+                : `Seleccionar activos (${activeOnPage.length})`}
+            </button>
+          )}
+          {onSharePublication && selectedActiveIds.length > 0 && (
+            <button
+              type="button"
+              onClick={() => onSharePublication(selectedActiveIds)}
+              className="inline-flex h-9 items-center gap-1.5 rounded-full bg-[#6018F8] px-4 text-xs font-semibold text-white shadow-xs transition hover:bg-[#5010E8]"
+            >
+              <Share2 className="h-3.5 w-3.5" />
+              Compartir seleccionados ({selectedActiveIds.length})
             </button>
           )}
           {selectedRenewableIds.length > 0 && (
@@ -872,6 +900,21 @@ export function ProductsAdminTab({
             <SlidersHorizontal className="h-3.5 w-3.5" />
             Filtros
           </button>
+
+          {onSharePublication && (
+            <button
+              type="button"
+              onClick={() => onSharePublication(selectedActiveIds)}
+              className="inline-flex h-10 items-center gap-1.5 rounded-full border border-violet-200 bg-violet-50 px-3.5 text-xs font-semibold text-violet-800 transition hover:bg-violet-100"
+            >
+              <Share2 className="h-3.5 w-3.5" />
+              <span className="hidden sm:inline">
+                {selectedActiveIds.length > 0
+                  ? `Publicar (${selectedActiveIds.length})`
+                  : "Compartir catálogo"}
+              </span>
+            </button>
+          )}
 
           <button
             type="button"
@@ -1053,15 +1096,14 @@ export function ProductsAdminTab({
                     <input
                       type="checkbox"
                       checked={isSelected}
-                      disabled={!renewal.canRenew}
                       onChange={() => toggleSelectProduct(p.id)}
-                      aria-label={`Seleccionar ${p.name} para renovar`}
+                      aria-label={`Seleccionar ${p.name} para compartir o renovar`}
                       title={
                         renewal.canRenew
-                          ? "Seleccionar para renovar"
-                          : renewal.label
+                          ? "Seleccionar para compartir en publicación o renovar"
+                          : `Seleccionar para compartir en publicación (${renewal.label})`
                       }
-                      className="h-4 w-4 shrink-0 accent-emerald-600 disabled:opacity-35"
+                      className="h-4 w-4 shrink-0 accent-[#6018F8]"
                     />
                   )}
                   <ZoomableThumb
@@ -1191,6 +1233,16 @@ export function ProductsAdminTab({
                           <ArrowUpCircle className="h-3.5 w-3.5" />
                         )}
                         Renovar
+                      </button>
+                    )}
+                    {p.isActive && !p.moderated_at && (
+                      <button
+                        type="button"
+                        onClick={() => setSharingProduct(p)}
+                        title="Compartir producto por WhatsApp o Facebook"
+                        className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-violet-200 bg-violet-50 text-violet-700 transition hover:bg-violet-100"
+                      >
+                        <Share2 className="h-3.5 w-3.5" />
                       </button>
                     )}
                     <button
@@ -1605,6 +1657,34 @@ export function ProductsAdminTab({
           onMutated();
         }}
       />
+
+      {sharingProduct && (
+        <ShareModal
+          open={Boolean(sharingProduct)}
+          onClose={() => setSharingProduct(null)}
+          title={sharingProduct.name}
+          subtitle={`${formatPriceLabel(sharingProduct.price_usd ?? 0)} · ${sharingProduct.category}`}
+          url={buildProductShareUrl(sharingProduct.slug || sharingProduct.id)}
+          message={buildProductShareMessage(
+            {
+              name: sharingProduct.name,
+              price: sharingProduct.price_usd ?? 0,
+              originalPrice:
+                sharingProduct.original_price_usd ??
+                sharingProduct.price_usd ??
+                0,
+              discountPercent: sharingProduct.discount_percent ?? null,
+              categoryName: sharingProduct.category,
+            },
+            buildProductShareUrl(sharingProduct.slug || sharingProduct.id)
+          )}
+          quote={`${sharingProduct.name} (${formatPriceLabel(sharingProduct.price_usd ?? 0)}) en Deve Tienda`}
+          image={sharingProduct.primary_image}
+          previewImagePath={buildSharePreviewImagePath({
+            product: sharingProduct.slug || sharingProduct.id,
+          })}
+        />
+      )}
     </div>
   );
 }

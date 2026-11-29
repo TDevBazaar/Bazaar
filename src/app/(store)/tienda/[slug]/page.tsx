@@ -1,9 +1,12 @@
 import type { Metadata } from "next";
+import { headers } from "next/headers";
 import { ProductDetailClient } from "@/components/store/ProductDetailClient";
 import { siteConfig } from "@/data/site";
 import { buildBreadcrumbJsonLd, buildProductJsonLd } from "@/lib/seo";
 import { formatPriceLabel } from "@/lib/store/format";
+import { getRequestOrigin } from "@/lib/store/order-preview-server";
 import { fetchProductServerSide } from "@/lib/store/powergy-api";
+import { buildSharePreviewImagePath } from "@/lib/store/share";
 
 export const dynamic = "force-dynamic";
 
@@ -24,7 +27,11 @@ export async function generateMetadata({
 }: ProductPageProps): Promise<Metadata> {
   const { slug } = await params;
   const cleanSlug = safeDecode(slug);
-  const product = await fetchProductServerSide(cleanSlug);
+  const [product, hdrs] = await Promise.all([
+    fetchProductServerSide(cleanSlug),
+    headers(),
+  ]);
+  const origin = getRequestOrigin(hdrs) || siteConfig.siteUrl;
 
   if (!product) {
     return {
@@ -38,6 +45,9 @@ export async function generateMetadata({
     product.description?.trim().slice(0, 155) ||
     `${product.name} (${priceText}) disponible en ${siteConfig.name} Tienda en Cuba.`;
   const canonicalPath = `/tienda/${encodeURIComponent(product.slug)}`;
+  const ogImageUrl = `${origin}${buildSharePreviewImagePath({
+    product: product.slug || product.id,
+  })}`;
 
   return {
     title: `${product.name} · ${product.categoryName}`,
@@ -53,18 +63,26 @@ export async function generateMetadata({
       canonical: canonicalPath,
     },
     openGraph: {
+      type: "website",
+      siteName: `${siteConfig.name} Tienda`,
       title: `${product.name} · ${priceText}`,
       description,
-      url: `${siteConfig.siteUrl}${canonicalPath}`,
-      images: product.image
-        ? [{ url: product.image, alt: product.name }]
-        : undefined,
+      url: `${origin}${canonicalPath}`,
+      images: [
+        {
+          url: ogImageUrl,
+          width: 800,
+          height: 420,
+          type: "image/png",
+          alt: `${product.name} · ${priceText}`,
+        },
+      ],
     },
     twitter: {
       card: "summary_large_image",
       title: `${product.name} · ${priceText}`,
       description,
-      images: product.image ? [product.image] : undefined,
+      images: [ogImageUrl],
     },
   };
 }

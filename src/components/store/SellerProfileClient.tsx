@@ -10,16 +10,23 @@ import {
   ChevronRight,
   Copy,
   Handshake,
+  ListChecks,
   Loader2,
   MessageCircle,
   PackageOpen,
   Share2,
+  Sparkles,
   Square,
   Store,
 } from "lucide-react";
 import { toast } from "sonner";
 import { CompleteProfileModal } from "@/components/store/CompleteProfileModal";
 import { ProductCard } from "@/components/store/ProductCard";
+import { ShareModal } from "@/components/store/ShareModal";
+import {
+  SharePublicationModal,
+  type ShareableCatalogItem,
+} from "@/components/store/SharePublicationModal";
 import {
   fetchMyAffiliatedProductIds,
   isProfileComplete,
@@ -32,10 +39,12 @@ import {
   type ApiPublicSellerProfile,
   type ProductView,
 } from "@/lib/store/powergy-api";
+import { buildAffiliateProductUrl } from "@/lib/store/referral";
 import {
-  buildAffiliateProductUrl,
-  buildSellerProfileUrl,
-} from "@/lib/store/referral";
+  buildPublicationShareMessage,
+  buildSellerPublicationUrl,
+  buildSharePreviewImagePath,
+} from "@/lib/store/share";
 import { getSupabaseClient } from "@/lib/store/supabase";
 import { buildStoreWhatsAppUrl } from "@/lib/store/whatsapp";
 
@@ -43,14 +52,21 @@ interface SellerProfileClientProps {
   seller: ApiPublicSellerProfile;
   products: ProductView[];
   affiliatedShowcase: ProductView[];
+  selectedPublicationProducts?: ProductView[] | null;
+  selectionTitle?: string;
+  selectionAffiliateHandle?: string | null;
 }
 
 export function SellerProfileClient({
   seller,
   products,
   affiliatedShowcase,
+  selectedPublicationProducts = null,
+  selectionTitle = "",
+  selectionAffiliateHandle = null,
 }: SellerProfileClientProps) {
   const searchParams = useSearchParams();
+  const isSelectionView = selectedPublicationProducts !== null;
   const initialTab =
     searchParams.get("tab") === "afiliados" && affiliatedShowcase.length > 0
       ? "afiliados"
@@ -67,6 +83,11 @@ export function SellerProfileClient({
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [subscribingMode, setSubscribingMode] = useState<string | null>(null);
   const [profileModalOpen, setProfileModalOpen] = useState(false);
+  const [shareModalOpen, setShareModalOpen] = useState(false);
+  const [sharePubOpen, setSharePubOpen] = useState(false);
+  const [sharePubInitialMode, setSharePubInitialMode] = useState<
+    "all" | "selected"
+  >("all");
 
   useEffect(() => {
     let active = true;
@@ -255,13 +276,80 @@ export function SellerProfileClient({
     }
   };
 
-  const copyProfileUrl = async () => {
-    const url = buildSellerProfileUrl(seller.handle);
-    try {
-      await navigator.clipboard.writeText(url);
-      toast.success("Enlace del perfil copiado", { description: url });
-    } catch {
-      toast.info("Enlace del perfil:", { description: url });
+  const prefetchedOwnForShare = useMemo<ShareableCatalogItem[]>(
+    () =>
+      products.map((p) => ({
+        id: p.id,
+        slug: p.slug,
+        name: p.name,
+        price: p.price,
+        image: p.image,
+        categoryName: p.categoryName,
+        source: "own",
+      })),
+    [products]
+  );
+
+  const prefetchedAffForShare = useMemo<ShareableCatalogItem[]>(
+    () =>
+      affiliatedShowcase.map((p) => ({
+        id: p.id,
+        slug: p.slug,
+        name: p.name,
+        price: p.price,
+        image: p.image,
+        categoryName: p.categoryName,
+        source: "affiliate",
+      })),
+    [affiliatedShowcase]
+  );
+
+  const currentShareProducts = isSelectionView
+    ? (selectedPublicationProducts ?? [])
+    : activeTab === "afiliados"
+      ? affiliatedShowcase
+      : products;
+
+  const currentShareUrl = buildSellerPublicationUrl(seller.handle, {
+    productIds: isSelectionView
+      ? (selectedPublicationProducts ?? []).map((p) => p.id)
+      : undefined,
+    title: isSelectionView ? selectionTitle : undefined,
+    tab: !isSelectionView && activeTab === "afiliados" ? "afiliados" : "publicados",
+    affiliateHandle: isSelectionView
+      ? selectionAffiliateHandle
+      : activeTab === "afiliados"
+        ? seller.handle
+        : null,
+  });
+
+  const currentShareMessage = buildPublicationShareMessage(
+    {
+      sellerName: seller.displayName,
+      title: isSelectionView ? selectionTitle : null,
+      products: currentShareProducts.map((p) => ({ name: p.name, price: p.price })),
+      totalCount: currentShareProducts.length,
+      isSelection: isSelectionView,
+      isAffiliateShowcase: !isSelectionView && activeTab === "afiliados",
+    },
+    currentShareUrl
+  );
+
+  const currentSharePreviewPath = buildSharePreviewImagePath({
+    handle: seller.handle,
+    productIds: isSelectionView
+      ? (selectedPublicationProducts ?? []).map((p) => p.id)
+      : undefined,
+    title: isSelectionView ? selectionTitle : undefined,
+    tab: !isSelectionView && activeTab === "afiliados" ? "afiliados" : "publicados",
+  });
+
+  const openShareDialog = () => {
+    if (isOwnProfile && !isSelectionView) {
+      setSharePubInitialMode("all");
+      setSharePubOpen(true);
+    } else {
+      setShareModalOpen(true);
     }
   };
 
@@ -342,10 +430,23 @@ export function SellerProfileClient({
                 Contactar por WhatsApp
               </a>
             )}
+            {isOwnProfile && (
+              <button
+                type="button"
+                onClick={() => {
+                  setSharePubInitialMode("selected");
+                  setSharePubOpen(true);
+                }}
+                className="inline-flex h-10 items-center gap-1.5 rounded-full bg-[#6018F8] px-4 text-xs font-semibold text-white shadow-xs transition hover:bg-[#5010E8]"
+              >
+                <ListChecks className="h-3.5 w-3.5" />
+                Elegir para publicación
+              </button>
+            )}
             <button
               type="button"
-              onClick={() => void copyProfileUrl()}
-              className="inline-flex h-10 items-center gap-1.5 rounded-full border border-zinc-200 bg-white px-4 text-xs font-semibold text-zinc-800 transition hover:bg-zinc-50"
+              onClick={openShareDialog}
+              className="inline-flex h-10 items-center gap-1.5 rounded-full border border-zinc-200 bg-white px-4 text-xs font-semibold text-zinc-800 transition hover:border-violet-300 hover:bg-violet-50 hover:text-violet-800"
             >
               <Share2 className="h-3.5 w-3.5" />
               Compartir
@@ -353,8 +454,44 @@ export function SellerProfileClient({
           </div>
         </div>
 
+        {/* Banner cuando se está viendo una publicación con productos seleccionados (?sel=...) */}
+        {isSelectionView && (
+          <div className="mt-6 flex flex-col gap-3 rounded-2xl border border-violet-200 bg-gradient-to-r from-violet-50/90 via-white to-indigo-50/70 p-4 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <p className="inline-flex items-center gap-1.5 text-xs font-bold text-violet-950">
+                <Sparkles className="h-4 w-4 text-[#6018F8]" />
+                {selectionTitle || `Selección destacada de ${seller.displayName}`}
+              </p>
+              <p className="mt-0.5 text-[11px] leading-relaxed text-zinc-600">
+                Mostrando {selectedPublicationProducts?.length ?? 0}{" "}
+                {(selectedPublicationProducts?.length ?? 0) === 1
+                  ? "producto seleccionado"
+                  : "productos seleccionados"}{" "}
+                para esta publicación.
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setShareModalOpen(true)}
+                className="inline-flex h-9 items-center gap-1.5 rounded-full border border-violet-200 bg-white px-3.5 text-xs font-semibold text-violet-800 hover:bg-violet-50"
+              >
+                <Share2 className="h-3.5 w-3.5" />
+                Compartir selección
+              </button>
+              <Link
+                href={`/tienda/vendedor/${encodeURIComponent(seller.handle)}`}
+                className="inline-flex h-9 items-center gap-1.5 rounded-full bg-zinc-950 px-4 text-xs font-semibold text-white transition hover:bg-[#6018F8]"
+              >
+                <Store className="h-3.5 w-3.5" />
+                Ver todos los productos ({products.length})
+              </Link>
+            </div>
+          </div>
+        )}
+
         {/* Barra de afiliación masiva / selectiva */}
-        {!isOwnProfile && eligibleProducts.length > 0 && activeTab === "publicados" && (
+        {!isSelectionView && !isOwnProfile && eligibleProducts.length > 0 && activeTab === "publicados" && (
           <div className="mt-6 flex flex-col gap-3 rounded-2xl border border-emerald-200 bg-gradient-to-r from-emerald-50/80 via-white to-violet-50/70 p-4 sm:flex-row sm:items-center sm:justify-between">
             <div>
               <p className="inline-flex items-center gap-1.5 text-xs font-bold text-emerald-950">
@@ -430,38 +567,69 @@ export function SellerProfileClient({
         )}
 
         {/* Pestañas del perfil */}
-        <div className="mt-6 flex flex-wrap gap-2 border-t border-zinc-100 pt-4">
-          <button
-            type="button"
-            onClick={() => setActiveTab("publicados")}
-            className={`inline-flex items-center gap-1.5 rounded-full px-4 py-1.5 text-xs font-semibold transition ${
-              activeTab === "publicados"
-                ? "bg-[#6018F8] text-white"
-                : "border border-zinc-200 bg-white text-zinc-700 hover:bg-violet-50"
-            }`}
-          >
-            <Store className="h-3.5 w-3.5" />
-            Publicados ({products.length})
-          </button>
-          {affiliatedShowcase.length > 0 && (
+        {!isSelectionView && (
+          <div className="mt-6 flex flex-wrap gap-2 border-t border-zinc-100 pt-4">
             <button
               type="button"
-              onClick={() => setActiveTab("afiliados")}
+              onClick={() => setActiveTab("publicados")}
               className={`inline-flex items-center gap-1.5 rounded-full px-4 py-1.5 text-xs font-semibold transition ${
-                activeTab === "afiliados"
-                  ? "bg-emerald-600 text-white"
-                  : "border border-zinc-200 bg-white text-zinc-700 hover:bg-emerald-50"
+                activeTab === "publicados"
+                  ? "bg-[#6018F8] text-white"
+                  : "border border-zinc-200 bg-white text-zinc-700 hover:bg-violet-50"
               }`}
             >
-              <Handshake className="h-3.5 w-3.5" />
-              Recomendados / Afiliados ({affiliatedShowcase.length})
+              <Store className="h-3.5 w-3.5" />
+              Publicados ({products.length})
             </button>
-          )}
-        </div>
+            {affiliatedShowcase.length > 0 && (
+              <button
+                type="button"
+                onClick={() => setActiveTab("afiliados")}
+                className={`inline-flex items-center gap-1.5 rounded-full px-4 py-1.5 text-xs font-semibold transition ${
+                  activeTab === "afiliados"
+                    ? "bg-emerald-600 text-white"
+                    : "border border-zinc-200 bg-white text-zinc-700 hover:bg-emerald-50"
+                }`}
+              >
+                <Handshake className="h-3.5 w-3.5" />
+                Recomendados / Afiliados ({affiliatedShowcase.length})
+              </button>
+            )}
+          </div>
+        )}
       </section>
 
       {/* Grid de productos */}
-      {activeTab === "publicados" ? (
+      {isSelectionView ? (
+        selectedPublicationProducts && selectedPublicationProducts.length > 0 ? (
+          <div className="mt-6 grid grid-cols-2 gap-3.5 sm:gap-5 md:grid-cols-3 lg:grid-cols-4">
+            {selectedPublicationProducts.map((product) => (
+              <ProductCard
+                key={product.id}
+                product={product}
+                hrefQuery={
+                  selectionAffiliateHandle
+                    ? `?aff=${encodeURIComponent(selectionAffiliateHandle)}`
+                    : undefined
+                }
+              />
+            ))}
+          </div>
+        ) : (
+          <div className="mt-8 rounded-3xl border border-zinc-200 bg-white px-6 py-14 text-center">
+            <PackageOpen className="mx-auto h-10 w-10 text-zinc-400" />
+            <p className="mt-3 font-display text-lg font-bold text-zinc-900">
+              Los productos de esta publicación ya no están disponibles
+            </p>
+            <Link
+              href={`/tienda/vendedor/${encodeURIComponent(seller.handle)}`}
+              className="mt-5 inline-flex items-center rounded-full bg-[#6018F8] px-5 py-2 text-xs font-semibold text-white hover:bg-[#5010E8]"
+            >
+              Ver todos los productos de {seller.displayName}
+            </Link>
+          </div>
+        )
+      ) : activeTab === "publicados" ? (
         products.length === 0 ? (
           <div className="mt-8 rounded-3xl border border-zinc-200 bg-white px-6 py-14 text-center">
             <PackageOpen className="mx-auto h-10 w-10 text-zinc-400" />
@@ -584,6 +752,44 @@ export function SellerProfileClient({
           setProfileModalOpen(false);
         }}
       />
+
+      <ShareModal
+        open={shareModalOpen}
+        onClose={() => setShareModalOpen(false)}
+        title={
+          isSelectionView
+            ? selectionTitle || `Selección de ${seller.displayName}`
+            : activeTab === "afiliados"
+              ? `Recomendados de ${seller.displayName}`
+              : `${seller.displayName} (@${seller.handle})`
+        }
+        subtitle={`${currentShareProducts.length} ${currentShareProducts.length === 1 ? "producto" : "productos"} en Deve Tienda`}
+        url={currentShareUrl}
+        message={currentShareMessage}
+        quote={
+          isSelectionView
+            ? selectionTitle || `Selección de ${seller.displayName} en Deve Tienda`
+            : `Productos de ${seller.displayName} en Deve Tienda`
+        }
+        image={currentShareProducts[0]?.image || seller.avatarUrl}
+        previewImagePath={currentSharePreviewPath}
+        isAffiliateLink={Boolean(
+          selectionAffiliateHandle || (!isSelectionView && activeTab === "afiliados")
+        )}
+      />
+
+      {isOwnProfile && (
+        <SharePublicationModal
+          open={sharePubOpen}
+          onClose={() => setSharePubOpen(false)}
+          sellerHandle={seller.handle}
+          sellerName={seller.displayName}
+          prefetchedOwnProducts={prefetchedOwnForShare}
+          prefetchedAffiliateProducts={prefetchedAffForShare}
+          initialMode={sharePubInitialMode}
+          initialSource={activeTab === "afiliados" ? "affiliate" : "own"}
+        />
+      )}
     </div>
   );
 }

@@ -220,3 +220,46 @@ export async function fetchPublicSellersDirectoryServer(
     return [];
   }
 }
+
+export async function fetchProductsByIdsServer(
+  ids: string[],
+  categories: CategoryView[] = [],
+  revalidate = 60
+): Promise<ProductView[]> {
+  const unique = [...new Set(ids.map((id) => id.trim()).filter(Boolean))];
+  if (unique.length === 0) return [];
+
+  const base = getPowergyApiServerBase();
+  const catMap = new Map(
+    categories.map((c) => [c.apiId, { slug: c.slug, name: c.name }])
+  );
+  const byId = new Map<string, ProductView>();
+
+  for (let i = 0; i < unique.length; i += 50) {
+    const chunk = unique.slice(i, i + 50);
+    const params = new URLSearchParams({
+      store: STORE_KEY,
+      ids: chunk.join(","),
+    });
+    try {
+      const res = await fetch(`${base}/api/products/batch?${params.toString()}`, {
+        headers: { Accept: "application/json" },
+        next: { revalidate },
+        signal: AbortSignal.timeout(SERVER_TIMEOUT_MS),
+      });
+      if (!res.ok) continue;
+      const raw = (await res.json()) as ApiProduct[];
+      for (const item of raw) {
+        if (item?.id) {
+          byId.set(item.id, mapProduct(item, catMap));
+        }
+      }
+    } catch {
+      /* Respaldo seguro si un lote falla */
+    }
+  }
+
+  return unique
+    .map((id) => byId.get(id))
+    .filter((item): item is ProductView => Boolean(item));
+}

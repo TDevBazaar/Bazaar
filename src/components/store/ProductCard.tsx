@@ -1,10 +1,12 @@
 "use client";
 
+import { useState } from "react";
 import Link from "next/link";
 import {
   FileText,
   Handshake,
   Heart,
+  Share2,
   ShieldCheck,
   ShoppingCart,
   Sparkles,
@@ -13,9 +15,15 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { LazyImage } from "@/components/store/LazyImage";
+import { ShareModal } from "@/components/store/ShareModal";
 import { useShopStore } from "@/lib/store/cart-store";
 import { formatPrice, formatPriceLabel } from "@/lib/store/format";
 import { formatCommissionText } from "@/lib/store/powergy-api";
+import {
+  buildProductShareMessage,
+  buildProductShareUrl,
+  buildSharePreviewImagePath,
+} from "@/lib/store/share";
 import type { Product } from "@/lib/store/types";
 
 interface ProductCardProps {
@@ -35,6 +43,7 @@ export function ProductCard({
   const favorites = useShopStore((s) => s.favorites);
   const cart = useShopStore((s) => s.cart);
   const hydrated = useShopStore((s) => s.hydrated);
+  const [shareOpen, setShareOpen] = useState(false);
 
   const isFav = hydrated && favorites.includes(product.id);
   const cartQty = hydrated
@@ -57,6 +66,28 @@ export function ProductCard({
 
   const baseDetailHref = `/tienda/${encodeURIComponent(product.slug || product.id)}`;
   const detailHref = hrefQuery ? `${baseDetailHref}${hrefQuery}` : baseDetailHref;
+
+  const affiliateFromQuery = hrefQuery
+    ? new URLSearchParams(hrefQuery.replace(/^\?/, "")).get("aff")
+    : null;
+
+  const shareUrl = shareOpen
+    ? buildProductShareUrl(product.slug || product.id, {
+        affiliateHandle: affiliateFromQuery,
+      })
+    : "";
+  const shareMessage = shareOpen
+    ? buildProductShareMessage(
+        {
+          name: product.name,
+          price: product.price,
+          originalPrice: product.originalPrice,
+          discountPercent: product.discountPercent,
+          categoryName: product.categoryName,
+        },
+        shareUrl
+      )
+    : "";
 
   const handleAdd = (e: React.MouseEvent) => {
     e.preventDefault();
@@ -115,19 +146,34 @@ export function ProductCard({
           )}
         </div>
 
-        {/* Botón de favorito */}
-        <button
-          type="button"
-          onClick={handleFav}
-          aria-label={isFav ? "Quitar de favoritos" : "Guardar en favoritos"}
-          className={`absolute right-2.5 top-2.5 inline-flex h-8 w-8 items-center justify-center rounded-full border shadow-xs backdrop-blur-xs transition ${
-            isFav
-              ? "border-rose-200 bg-rose-50 text-rose-600"
-              : "border-zinc-200/80 bg-white/90 text-zinc-600 hover:border-rose-200 hover:text-rose-600"
-          }`}
-        >
-          <Heart className={`h-4 w-4 ${isFav ? "fill-current" : ""}`} />
-        </button>
+        {/* Acciones rápidas superiores derecha: compartir + favorito */}
+        <div className="absolute right-2.5 top-2.5 flex items-center gap-1.5">
+          <button
+            type="button"
+            onClick={(e) => {
+              e.preventDefault();
+              e.stopPropagation();
+              setShareOpen(true);
+            }}
+            aria-label={`Compartir ${product.name}`}
+            title="Compartir por WhatsApp o Facebook"
+            className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-zinc-200/80 bg-white/90 text-zinc-600 shadow-xs backdrop-blur-xs transition hover:border-violet-300 hover:text-violet-700"
+          >
+            <Share2 className="h-3.5 w-3.5" />
+          </button>
+          <button
+            type="button"
+            onClick={handleFav}
+            aria-label={isFav ? "Quitar de favoritos" : "Guardar en favoritos"}
+            className={`inline-flex h-8 w-8 items-center justify-center rounded-full border shadow-xs backdrop-blur-xs transition ${
+              isFav
+                ? "border-rose-200 bg-rose-50 text-rose-600"
+                : "border-zinc-200/80 bg-white/90 text-zinc-600 hover:border-rose-200 hover:text-rose-600"
+            }`}
+          >
+            <Heart className={`h-4 w-4 ${isFav ? "fill-current" : ""}`} />
+          </button>
+        </div>
       </div>
 
       <div className="flex flex-1 flex-col justify-between p-3.5 sm:p-4">
@@ -217,6 +263,21 @@ export function ProductCard({
           </button>
         </div>
       </div>
+
+      <ShareModal
+        open={shareOpen}
+        onClose={() => setShareOpen(false)}
+        title={product.name}
+        subtitle={`${formatPriceLabel(product.price)} · ${product.categoryName}`}
+        url={shareUrl}
+        message={shareMessage}
+        quote={`${product.name} (${formatPriceLabel(product.price)}) en Deve Tienda`}
+        image={product.image}
+        previewImagePath={buildSharePreviewImagePath({
+          product: product.slug || product.id,
+        })}
+        isAffiliateLink={Boolean(affiliateFromQuery)}
+      />
     </article>
   );
 }
