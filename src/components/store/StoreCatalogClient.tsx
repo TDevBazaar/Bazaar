@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
@@ -71,6 +71,7 @@ export function StoreCatalogClient({
 }: StoreCatalogClientProps) {
   const router = useRouter();
   const searchParams = useSearchParams();
+  const productsTopRef = useRef<HTMLDivElement | null>(null);
   const storeCategories = useCategories();
   const storeMeta = useCatalogMeta();
 
@@ -520,7 +521,10 @@ export function StoreCatalogClient({
       </section>
 
       {/* Resumen de resultados */}
-      <div className="mt-6 flex flex-wrap items-center justify-between gap-2 text-xs font-medium text-zinc-600">
+      <div
+        ref={productsTopRef}
+        className="mt-6 flex flex-wrap items-center justify-between gap-2 text-xs font-medium text-zinc-600"
+      >
         <div>
           {!showSkeleton && !feedError && (
             <span>
@@ -641,10 +645,8 @@ export function StoreCatalogClient({
               totalPages={visibleTotalPages}
               totalItems={visibleTotalItems}
               pageSize={feedPageSize}
-              onPageChange={(nextPage) => {
-                setFeedPage(nextPage);
-                window.scrollTo({ top: 0, behavior: "smooth" });
-              }}
+              onPageChange={setFeedPage}
+              scrollTargetRef={productsTopRef}
             />
           ) : (
             <div className="mt-8 flex flex-col items-center">

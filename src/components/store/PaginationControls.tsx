@@ -1,6 +1,9 @@
 "use client";
 
+import { useRef, type RefObject } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
+
+const SCROLL_HEADER_OFFSET_PX = 92;
 
 interface PaginationControlsProps {
   page: number;
@@ -10,6 +13,7 @@ interface PaginationControlsProps {
   onPageChange: (nextPage: number) => void;
   disabled?: boolean;
   scrollToTop?: boolean;
+  scrollTargetRef?: RefObject<HTMLElement | null>;
 }
 
 export function PaginationControls({
@@ -20,7 +24,10 @@ export function PaginationControls({
   onPageChange,
   disabled = false,
   scrollToTop = true,
+  scrollTargetRef,
 }: PaginationControlsProps) {
+  const navRef = useRef<HTMLElement | null>(null);
+
   if (totalPages <= 1) return null;
 
   const handleSelectPage = (nextPage: number) => {
@@ -28,7 +35,22 @@ export function PaginationControls({
     if (clamped === page) return;
     onPageChange(clamped);
     if (scrollToTop && typeof window !== "undefined") {
-      window.scrollTo({ top: 0, behavior: "smooth" });
+      const targetEl =
+        scrollTargetRef?.current ??
+        (navRef.current?.previousElementSibling instanceof HTMLElement
+          ? navRef.current.previousElementSibling
+          : null);
+      if (targetEl) {
+        const top = Math.max(
+          0,
+          targetEl.getBoundingClientRect().top +
+            window.scrollY -
+            SCROLL_HEADER_OFFSET_PX
+        );
+        window.scrollTo({ top, behavior: "smooth" });
+      } else {
+        window.scrollTo({ top: 0, behavior: "smooth" });
+      }
     }
   };
 
@@ -56,6 +78,7 @@ export function PaginationControls({
 
   return (
     <nav
+      ref={navRef}
       aria-label="Paginación"
       className="mt-8 flex flex-col items-center justify-between gap-3 border-t border-zinc-200/80 pt-5 sm:flex-row"
     >
