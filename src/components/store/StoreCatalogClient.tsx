@@ -300,29 +300,24 @@ export function StoreCatalogClient({
       )}
 
       {/* Cabecera editorial de la tienda */}
-      <section className="relative overflow-hidden rounded-3xl border border-zinc-200/90 bg-white/90 p-6 shadow-xs backdrop-blur-xs sm:p-8 lg:p-10">
+      <section className="relative overflow-hidden rounded-3xl border border-zinc-200/90 bg-white/90 p-5 shadow-xs backdrop-blur-xs sm:p-7 lg:p-8">
         <div
           aria-hidden="true"
           className="pointer-events-none absolute -right-24 -top-24 h-64 w-64 rounded-full bg-violet-500/12 blur-3xl"
         />
-        <div className="relative flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
+        <div className="relative flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
           <div className="max-w-2xl">
             <span className="inline-flex items-center gap-2 rounded-full border border-violet-200 bg-violet-50 px-3 py-1 text-xs font-semibold text-violet-800">
               <Sparkles className="h-3.5 w-3.5 text-violet-600" />
               Deve Tienda · Tecnología y Repuestos en Cuba
             </span>
-            <h1 className="mt-3 font-display text-3xl font-bold tracking-tight text-zinc-950 sm:text-4xl lg:text-[2.6rem]">
+            <h1 className="mt-2.5 font-display text-2xl font-bold tracking-tight text-zinc-950 sm:text-4xl lg:text-[2.5rem]">
               {activeCategoryTitle
                 ? `${activeCategoryTitle} en Cuba`
                 : filters.onlyOffers
                   ? "Ofertas y rebajas activas"
                   : "Catálogo de tecnología y repuestos"}
             </h1>
-            <p className="mt-2.5 text-sm leading-relaxed text-zinc-600 sm:text-base">
-              {activeCategoryTitle
-                ? `Explora nuestra selección de ${activeCategoryTitle.toLowerCase()} verificados por el equipo técnico de Deve en Cuba. Arma tu carrito y confirma disponibilidad por WhatsApp.`
-                : "Equipos, accesorios y componentes verificados por nuestro equipo técnico en Cuba (taller en La Habana). Arma tu carrito y confirma tu pedido directamente por WhatsApp."}
-            </p>
           </div>
 
           <div className="flex flex-wrap items-center gap-2 text-xs font-semibold text-zinc-700">
@@ -345,7 +340,7 @@ export function StoreCatalogClient({
         </div>
 
         {/* Buscador y controles principales */}
-        <div className="relative mt-6 flex flex-col gap-3 sm:flex-row sm:items-center">
+        <div className="relative mt-4 flex flex-col gap-3 sm:flex-row sm:items-center">
           <div className="relative flex-1">
             <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-400" />
             <input
