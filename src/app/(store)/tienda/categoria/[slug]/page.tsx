@@ -73,11 +73,21 @@ export async function generateMetadata({
       title: `${categoryName} en La Habana, Cuba | ${siteConfig.name} Tienda`,
       description,
       url: `${siteConfig.siteUrl}${canonicalPath}`,
+      images: [
+        {
+          url: `${siteConfig.siteUrl}/opengraph-image`,
+          width: 1200,
+          height: 630,
+          type: "image/png",
+          alt: `${categoryName} en La Habana, Cuba | ${siteConfig.name} Tienda`,
+        },
+      ],
     },
     twitter: {
       card: "summary_large_image",
       title: `${categoryName} en La Habana, Cuba | ${siteConfig.name} Tienda`,
       description,
+      images: [`${siteConfig.siteUrl}/opengraph-image`],
     },
   };
 }

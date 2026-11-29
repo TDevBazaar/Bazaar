@@ -37,12 +37,22 @@ export const metadata: Metadata = {
     description:
       "Laptops, celulares, componentes PC, accesorios y repuestos de tecnología verificados en La Habana y toda Cuba.",
     url: `${siteConfig.siteUrl}/tienda`,
+    images: [
+      {
+        url: `${siteConfig.siteUrl}/opengraph-image`,
+        width: 1200,
+        height: 630,
+        type: "image/png",
+        alt: `Tienda de Tecnología y Repuestos en La Habana, Cuba | ${siteConfig.name}`,
+      },
+    ],
   },
   twitter: {
     card: "summary_large_image",
     title: `Tienda de Tecnología y Repuestos en La Habana, Cuba | ${siteConfig.name}`,
     description:
       "Laptops, celulares, componentes PC, accesorios y repuestos de tecnología verificados en La Habana y toda Cuba.",
+    images: [`${siteConfig.siteUrl}/opengraph-image`],
   },
 };
 

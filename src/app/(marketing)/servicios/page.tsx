@@ -23,6 +23,22 @@ export const metadata: Metadata = {
     description:
       "Soluciones de software a medida, desarrollo web y soporte técnico informático en Cuba.",
     url: `${siteConfig.siteUrl}/servicios`,
+    images: [
+      {
+        url: `${siteConfig.siteUrl}/opengraph-image`,
+        width: 1200,
+        height: 630,
+        type: "image/png",
+        alt: `Servicios de Desarrollo de Software y Soporte Técnico en Cuba | ${siteConfig.name}`,
+      },
+    ],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: `Servicios de Desarrollo de Software y Soporte Técnico en Cuba | ${siteConfig.name}`,
+    description:
+      "Soluciones de software a medida, desarrollo web y soporte técnico informático en Cuba.",
+    images: [`${siteConfig.siteUrl}/opengraph-image`],
   },
 };
 

@@ -32,6 +32,22 @@ export const metadata: Metadata = {
     description:
       "Diagnóstico sin compromiso para proyectos de software y reparación de equipos en Cuba.",
     url: `${siteConfig.siteUrl}/consulta`,
+    images: [
+      {
+        url: `${siteConfig.siteUrl}/opengraph-image`,
+        width: 1200,
+        height: 630,
+        type: "image/png",
+        alt: `Consulta Gratuita de Software y Soporte Técnico en Cuba | ${siteConfig.name}`,
+      },
+    ],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: `Consulta Gratuita de Software y Soporte Técnico en Cuba | ${siteConfig.name}`,
+    description:
+      "Diagnóstico sin compromiso para proyectos de software y reparación de equipos en Cuba.",
+    images: [`${siteConfig.siteUrl}/opengraph-image`],
   },
 };
 

@@ -106,7 +106,7 @@ export async function generateMetadata({
 
   let title = `${sellerDisplayName} (@${resolvedHandle}) · Tienda`;
   let description =
-    seller?.bio?.trim() ||
+    seller?.bio?.replace(/\s+/g, " ").trim() ||
     `Explora los ${seller?.activeProductCount ?? 0} productos de ${sellerDisplayName} (@${resolvedHandle}) en ${siteConfig.name} Tienda. Compra directo o afíliate a sus productos disponibles.`;
 
   if (isSelection) {
