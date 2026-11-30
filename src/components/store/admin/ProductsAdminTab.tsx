@@ -76,6 +76,8 @@ const ADMIN_PAGE_SIZE = 20;
 
 interface ProductForm {
   id: string | null;
+  slug: string;
+  originalName: string;
   name: string;
   categoryId: string;
   subcategory: string;
@@ -98,6 +100,8 @@ interface ProductForm {
 
 const emptyProduct: ProductForm = {
   id: null,
+  slug: "",
+  originalName: "",
   name: "",
   categoryId: "",
   subcategory: "",
@@ -509,6 +513,8 @@ export function ProductsAdminTab({
         : "";
     setForm({
       id: p.id,
+      slug: p.slug,
+      originalName: p.name,
       name: p.name,
       categoryId: p.categoryId,
       subcategory: p.subcategory,
@@ -610,7 +616,11 @@ export function ProductsAdminTab({
 
   const handleSave = async () => {
     const name = form.name.trim();
-    const slug = slugify(name);
+    const nameChanged =
+      !form.id ||
+      name.toLowerCase() !== form.originalName.trim().toLowerCase();
+    const slug =
+      nameChanged || !form.slug.trim() ? slugify(name) : form.slug.trim();
     if (name.length < 3 || name.length > 240) {
       toast.error("El nombre debe tener entre 3 y 240 caracteres.");
       return;
@@ -765,7 +775,8 @@ export function ProductsAdminTab({
       if (p.isActive) {
         await deactivateProduct(token, p.id);
         toast.info(`“${p.name}” eliminado de la tienda`, {
-          description: "Quedó oculto y puedes restaurarlo cuando quieras.",
+          description:
+            "Quedó oculto. Puedes restaurarlo desde Filtros → Solo ocultos (se elimina definitivamente tras 25 días inactivo).",
           action: {
             label: "Deshacer",
             onClick: () => {
@@ -1451,7 +1462,19 @@ export function ProductsAdminTab({
               />
               {form.name.trim() && (
                 <p className="mt-1 text-[11px] text-zinc-500">
-                  Slug: <span className="font-mono">{slugify(form.name)}</span>
+                  Enlace:{" "}
+                  <span className="font-mono">
+                    {form.id &&
+                    form.slug &&
+                    form.name.trim().toLowerCase() ===
+                      form.originalName.trim().toLowerCase()
+                      ? form.slug
+                      : slugify(form.name)}
+                  </span>
+                  {(!form.id ||
+                    form.name.trim().toLowerCase() !==
+                      form.originalName.trim().toLowerCase()) &&
+                    " · si ya existe, se ajusta automáticamente"}
                 </p>
               )}
             </div>
@@ -1476,7 +1499,8 @@ export function ProductsAdminTab({
 
             <div>
               <label className="block text-xs font-semibold text-zinc-800">
-                Subcategoría
+                Subcategoría{" "}
+                <span className="font-normal text-zinc-500">(opcional)</span>
               </label>
               <input
                 type="text"
@@ -1492,7 +1516,8 @@ export function ProductsAdminTab({
 
             <div>
               <label className="block text-xs font-semibold text-zinc-800">
-                Marca
+                Marca{" "}
+                <span className="font-normal text-zinc-500">(opcional)</span>
               </label>
               <input
                 type="text"
@@ -1506,7 +1531,8 @@ export function ProductsAdminTab({
 
             <div>
               <label className="block text-xs font-semibold text-zinc-800">
-                Modelo
+                Modelo{" "}
+                <span className="font-normal text-zinc-500">(opcional)</span>
               </label>
               <input
                 type="text"
@@ -1520,7 +1546,10 @@ export function ProductsAdminTab({
 
             <div>
               <label className="block text-xs font-semibold text-zinc-800">
-                Precio base USD (vacío = Consultar)
+                Precio base USD{" "}
+                <span className="font-normal text-zinc-500">
+                  (opcional · vacío = Consultar)
+                </span>
               </label>
               <input
                 type="number"
@@ -1600,7 +1629,8 @@ export function ProductsAdminTab({
 
             <div className="sm:col-span-2">
               <label className="block text-xs font-semibold text-zinc-800">
-                Especificaciones / Descripción
+                Especificaciones / Descripción{" "}
+                <span className="font-normal text-zinc-500">(opcional)</span>
               </label>
               <textarea
                 rows={4}
