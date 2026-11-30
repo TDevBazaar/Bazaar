@@ -167,16 +167,12 @@ export function ProductCard({
         <div className="pointer-events-none absolute inset-x-0 bottom-0 h-20 bg-gradient-to-t from-black/40 via-black/15 to-transparent transition-opacity duration-300 md:opacity-0 md:group-hover:opacity-100 md:group-focus-within:opacity-100" />
 
         {/* Insignias superiores izquierda */}
-        <div className="pointer-events-none absolute left-2.5 top-2.5 right-20 flex flex-wrap items-center gap-1">
-          {hasDiscount ? (
-            <span className="inline-flex items-center rounded-full bg-rose-600 px-2.5 py-0.5 text-[10.5px] font-bold text-white shadow-xs tabular-nums">
-              -{product.discountPercent}%
-            </span>
-          ) : product.onSale ? (
+        <div className="pointer-events-none absolute left-2.5 top-2.5 right-22 flex flex-wrap items-center gap-1">
+          {!hasDiscount && product.onSale && (
             <span className="inline-flex items-center rounded-full bg-rose-600 px-2.5 py-0.5 text-[10.5px] font-bold text-white shadow-xs">
               Oferta
             </span>
-          ) : null}
+          )}
 
           {product.featured && (
             <span className="inline-flex items-center gap-1 rounded-full bg-zinc-950/85 px-2 py-0.5 text-[10px] font-semibold text-white backdrop-blur-xs">
