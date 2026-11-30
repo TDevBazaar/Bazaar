@@ -487,7 +487,7 @@ export function ProductDetailClient({
 
       <div className="grid gap-8 rounded-3xl border border-zinc-200/90 bg-white p-5 shadow-xs sm:p-8 lg:grid-cols-12 lg:gap-10">
         {/* Columna izquierda: imagen */}
-        <div className="lg:col-span-6">
+        <div className="min-w-0 lg:col-span-6">
           <button
             type="button"
             onClick={() =>
@@ -532,8 +532,8 @@ export function ProductDetailClient({
         </div>
 
         {/* Columna derecha: ficha */}
-        <div className="flex flex-col justify-between lg:col-span-6">
-          <div>
+        <div className="flex min-w-0 flex-col justify-between lg:col-span-6">
+          <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
               <Link
                 href={`/tienda/categoria/${encodeURIComponent(product.category)}`}
@@ -548,20 +548,20 @@ export function ProductDetailClient({
               )}
             </div>
 
-            <h1 className="mt-3 font-display text-2xl font-bold tracking-tight text-zinc-950 sm:text-3xl">
+            <h1 className="mt-3 break-words font-display text-2xl font-bold tracking-tight text-zinc-950 sm:text-3xl">
               {product.name}
             </h1>
 
             {(product.brand || product.model) && (
-              <p className="mt-1.5 text-sm font-medium text-zinc-500">
+              <p className="mt-1.5 break-words text-sm font-medium text-zinc-500">
                 {[product.brand, product.model].filter(Boolean).join(" · ")}
               </p>
             )}
 
             {/* Tarjeta del vendedor */}
             {product.owner?.handle && (
-              <div className="mt-4 flex items-center justify-between gap-3 rounded-2xl border border-zinc-200 bg-zinc-50/70 p-3">
-                <div className="flex min-w-0 items-center gap-2.5">
+              <div className="mt-4 flex flex-col gap-3 rounded-2xl border border-zinc-200 bg-zinc-50/70 p-3 sm:flex-row sm:items-center sm:justify-between">
+                <div className="flex min-w-0 flex-1 items-center gap-2.5">
                   {product.owner.avatarUrl ? (
                     <img
                       src={product.owner.avatarUrl}
@@ -573,26 +573,26 @@ export function ProductDetailClient({
                       <Store className="h-4 w-4" />
                     </span>
                   )}
-                  <div className="min-w-0">
+                  <div className="min-w-0 flex-1">
                     <p className="truncate text-xs font-bold text-zinc-950">
                       {product.owner.displayName}
                     </p>
-                    <p className="truncate font-mono text-[11px] text-zinc-500">
-                      @{product.owner.handle}
-                    </p>
-                    {product.owner.reputation && (
-                      <div className="mt-1">
+                    <div className="mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-1">
+                      <p className="truncate font-mono text-[11px] text-zinc-500">
+                        @{product.owner.handle}
+                      </p>
+                      {product.owner.reputation && (
                         <ReputationBadge
                           reputation={product.owner.reputation}
                           size="xs"
                         />
-                      </div>
-                    )}
+                      )}
+                    </div>
                   </div>
                 </div>
                 <Link
                   href={`/tienda/vendedor/${encodeURIComponent(product.owner.handle)}`}
-                  className="inline-flex shrink-0 items-center gap-1 rounded-full border border-violet-200 bg-white px-3 py-1.5 text-xs font-semibold text-violet-800 transition hover:bg-violet-50"
+                  className="inline-flex w-full shrink-0 items-center justify-center gap-1 rounded-full border border-violet-200 bg-white px-3 py-1.5 text-xs font-semibold text-violet-800 transition hover:bg-violet-50 sm:w-auto"
                 >
                   Ver sus productos
                   <ChevronRight className="h-3.5 w-3.5" />
@@ -707,7 +707,7 @@ export function ProductDetailClient({
                 <h2 className="text-xs font-bold uppercase tracking-wider text-zinc-500">
                   Especificaciones y detalles
                 </h2>
-                <p className="mt-2 whitespace-pre-line text-sm leading-relaxed text-zinc-700">
+                <p className="mt-2 whitespace-pre-line break-words text-sm leading-relaxed text-zinc-700">
                   {product.description}
                 </p>
               </div>
