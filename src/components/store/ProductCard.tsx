@@ -147,7 +147,7 @@ export function ProductCard({
   };
 
   return (
-    <article className="group">
+    <article className="group min-w-0">
       {/* Tarjeta todo-imagen compacta (estilo NOVA MODA) */}
       <div className="relative aspect-[4/5] w-full overflow-hidden rounded-[1.5rem] bg-zinc-100 shadow-xs ring-1 ring-zinc-200/80 transition duration-300 group-hover:shadow-lg group-hover:shadow-violet-900/10 group-hover:ring-violet-300">
         <Link

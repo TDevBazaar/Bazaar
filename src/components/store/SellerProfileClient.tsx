@@ -682,7 +682,7 @@ export function SellerProfileClient({
             </Link>
           </div>
         ) : (
-          <div className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
+          <div className="mt-6 grid grid-cols-2 gap-3.5 sm:gap-5 md:grid-cols-3 lg:grid-cols-4">
             {products.map((product) => {
               const isAffiliated = myAffiliatedIds.includes(product.id);
               const isSelected = selectedIds.includes(product.id);
@@ -695,13 +695,13 @@ export function SellerProfileClient({
                 : null;
 
               return (
-                <div key={product.id} className="flex flex-col gap-2">
+                <div key={product.id} className="flex min-w-0 flex-col gap-2">
                   <ProductCard product={product} />
 
                   {/* Barra de afiliación individual debajo de la tarjeta */}
                   {!isOwnProfile && product.allowAffiliates && commText && (
                     <div
-                      className={`flex items-center justify-between gap-2 rounded-2xl border px-3 py-2 text-xs ${
+                      className={`flex flex-col items-stretch gap-1.5 rounded-2xl border px-2.5 py-2 text-xs sm:flex-row sm:items-center sm:justify-between sm:gap-2 sm:px-3 ${
                         isAffiliated
                           ? "border-emerald-200 bg-emerald-50/70"
                           : isSelected
@@ -710,7 +710,10 @@ export function SellerProfileClient({
                       }`}
                     >
                       {!isAffiliated ? (
-                        <label className="flex min-w-0 cursor-pointer items-center gap-2 font-semibold text-zinc-800">
+                        <label
+                          title={`Comisión: ${commText}`}
+                          className="flex min-w-0 cursor-pointer items-center gap-1.5 font-semibold text-zinc-800 sm:gap-2"
+                        >
                           <input
                             type="checkbox"
                             checked={isSelected}
@@ -722,7 +725,10 @@ export function SellerProfileClient({
                           </span>
                         </label>
                       ) : (
-                        <span className="truncate text-[11px] font-bold text-emerald-800">
+                        <span
+                          title={`Afiliado (${commText})`}
+                          className="truncate text-[11px] font-bold text-emerald-800"
+                        >
                           ✓ Afiliado ({commText})
                         </span>
                       )}
@@ -731,7 +737,7 @@ export function SellerProfileClient({
                         <button
                           type="button"
                           onClick={() => void copyAffiliateLink(product)}
-                          className="inline-flex shrink-0 items-center gap-1 rounded-full bg-emerald-700 px-2.5 py-1 text-[11px] font-bold text-white hover:bg-emerald-800"
+                          className="inline-flex w-full shrink-0 items-center justify-center gap-1 rounded-full bg-emerald-700 px-2.5 py-1.5 text-[11px] font-bold text-white hover:bg-emerald-800 sm:w-auto sm:py-1"
                         >
                           <Copy className="h-3 w-3" />
                           Enlace
@@ -743,7 +749,7 @@ export function SellerProfileClient({
                             void handleAffiliateSelected([product.id])
                           }
                           disabled={Boolean(subscribingMode)}
-                          className="inline-flex shrink-0 items-center gap-1 rounded-full bg-zinc-950 px-2.5 py-1 text-[11px] font-bold text-white hover:bg-[#6018F8] disabled:opacity-50"
+                          className="inline-flex w-full shrink-0 items-center justify-center gap-1 rounded-full bg-zinc-950 px-2.5 py-1.5 text-[11px] font-bold text-white hover:bg-[#6018F8] disabled:opacity-50 sm:w-auto sm:py-1"
                         >
                           {subscribingMode === product.id ? (
                             <Loader2 className="h-3 w-3 animate-spin" />
