@@ -723,15 +723,11 @@ export function StoreCatalogClient({
       {showSkeleton ? (
         <div className="mt-5 grid grid-cols-2 gap-3.5 sm:gap-5 md:grid-cols-3 lg:grid-cols-4">
           {Array.from({ length: 8 }).map((_, i) => (
-            <div
-              key={i}
-              className="overflow-hidden rounded-2xl border border-zinc-200 bg-white"
-            >
-              <div className="aspect-[4/3] animate-pulse bg-zinc-200/70" />
-              <div className="space-y-2.5 p-4">
-                <div className="h-3 w-1/3 animate-pulse rounded bg-zinc-200/70" />
-                <div className="h-4 w-5/6 animate-pulse rounded bg-zinc-200/70" />
-                <div className="h-8 w-full animate-pulse rounded-full bg-zinc-100" />
+            <div key={i} className="space-y-2.5">
+              <div className="aspect-[4/5] animate-pulse rounded-[1.5rem] bg-zinc-200/70" />
+              <div className="space-y-1.5 px-1">
+                <div className="h-4 w-4/5 animate-pulse rounded bg-zinc-200/70" />
+                <div className="h-3.5 w-1/3 animate-pulse rounded bg-zinc-200/70" />
               </div>
             </div>
           ))}

@@ -105,6 +105,11 @@ export function StoreSubNav() {
           </Link>
         </div>
       </div>
+
+      {/* Franja informativa */}
+      <div className="bg-zinc-950 px-4 py-1 text-center text-[10.5px] font-medium tracking-[0.22em] text-white/90">
+        TIENDA DE TECNOLOGÍA · PEDIDOS POR WHATSAPP
+      </div>
     </div>
   );
 }
