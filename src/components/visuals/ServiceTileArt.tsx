@@ -15,7 +15,7 @@ import {
 
 interface ServiceTileArtProps {
   slug: string;
-  variant?: "tile" | "banner";
+  variant?: "tile" | "hero" | "wide" | "banner";
 }
 
 export function isCustomVisualService(slug: string): boolean {
@@ -32,6 +32,24 @@ export function ServiceTileArt({
   variant = "tile",
 }: ServiceTileArtProps) {
   const isBanner = variant === "banner";
+  const isHero = variant === "hero";
+  const isWide = variant === "wide";
+
+  const wrapperLayout = isBanner
+    ? "items-center justify-center px-4 pb-24 pt-6"
+    : isHero
+      ? "items-start justify-center px-5 pt-14 sm:pt-16"
+      : isWide
+        ? "items-start justify-end px-4 pt-10 sm:px-6 sm:pt-11"
+        : "items-start justify-center px-3 pt-11 sm:px-4 sm:pt-12";
+
+  const cardSize = isBanner
+    ? "max-w-lg p-5"
+    : isHero
+      ? "max-w-[260px] p-3.5 sm:max-w-[310px] sm:p-4"
+      : isWide
+        ? "max-w-[185px] p-2.5 sm:max-w-[220px] sm:p-3"
+        : "max-w-[155px] p-2.5 sm:max-w-[195px] sm:p-3";
 
   if (slug === "desarrollo-ecommerce") {
     return (
@@ -46,14 +64,12 @@ export function ServiceTileArt({
           }}
         />
         <div
-          className={`relative flex h-full w-full items-center justify-center px-4 ${
-            isBanner ? "pb-24 pt-6" : "pb-10 pt-8"
-          }`}
-        >
+          aria-hidden="true"
+          className="pointer-events-none absolute -right-12 -top-12 h-48 w-48 rounded-full bg-fuchsia-400/25 blur-3xl"
+        />
+        <div className={`relative flex h-full w-full ${wrapperLayout}`}>
           <div
-            className={`w-full rounded-xl border border-white/20 bg-white/95 p-3 shadow-2xl transition-transform duration-500 group-hover:scale-105 ${
-              isBanner ? "max-w-lg p-5" : "max-w-[220px]"
-            }`}
+            className={`w-full rounded-xl border border-white/20 bg-white/95 shadow-2xl transition-transform duration-500 group-hover:-translate-y-0.5 group-hover:scale-[1.03] ${cardSize}`}
           >
             {/* Mini store header */}
             <div className="flex items-center justify-between border-b border-zinc-100 pb-2">
@@ -71,7 +87,7 @@ export function ServiceTileArt({
             {/* Product cards row */}
             <div className="mt-2.5 grid grid-cols-2 gap-2">
               <div className="rounded-lg border border-zinc-100 bg-zinc-50 p-2">
-                <div className="h-8 rounded-md bg-gradient-to-br from-violet-200 to-indigo-100" />
+                <div className="h-8 rounded-md bg-gradient-to-br from-violet-200 to-indigo-100 sm:h-10" />
                 <div className="mt-1.5 h-1.5 w-12 rounded bg-zinc-800" />
                 <div className="mt-1 flex items-center justify-between">
                   <span className="text-[9px] font-bold text-violet-700">
@@ -83,7 +99,7 @@ export function ServiceTileArt({
                 </div>
               </div>
               <div className="rounded-lg border border-zinc-100 bg-zinc-50 p-2">
-                <div className="h-8 rounded-md bg-gradient-to-br from-fuchsia-200 to-violet-100" />
+                <div className="h-8 rounded-md bg-gradient-to-br from-fuchsia-200 to-violet-100 sm:h-10" />
                 <div className="mt-1.5 h-1.5 w-10 rounded bg-zinc-800" />
                 <div className="mt-1 flex items-center justify-between">
                   <span className="text-[9px] font-bold text-violet-700">
@@ -96,10 +112,12 @@ export function ServiceTileArt({
               </div>
             </div>
 
-            {isBanner && (
-              <div className="mt-3 flex items-center justify-between rounded-lg bg-zinc-950 px-3 py-2 text-xs text-white">
-                <span>Checkout rápido · SSL + WhatsApp</span>
-                <span className="font-bold text-emerald-400">Listo 24/7</span>
+            {(isBanner || isHero) && (
+              <div className="mt-2.5 flex items-center justify-between rounded-lg bg-zinc-950 px-2.5 py-1.5 text-[10px] text-white sm:px-3 sm:py-2">
+                <span className="truncate">Checkout rápido · SSL + WhatsApp</span>
+                <span className="shrink-0 pl-2 font-bold text-emerald-400">
+                  24/7
+                </span>
               </div>
             )}
           </div>
@@ -120,15 +138,9 @@ export function ServiceTileArt({
             backgroundSize: "24px 24px",
           }}
         />
-        <div
-          className={`relative flex h-full w-full items-center justify-center px-4 ${
-            isBanner ? "pb-24 pt-6" : "pb-10 pt-8"
-          }`}
-        >
+        <div className={`relative flex h-full w-full ${wrapperLayout}`}>
           <div
-            className={`w-full rounded-xl border border-white/20 bg-white/95 p-3 shadow-2xl transition-transform duration-500 group-hover:scale-105 ${
-              isBanner ? "max-w-lg p-5" : "max-w-[220px]"
-            }`}
+            className={`w-full rounded-xl border border-white/20 bg-white/95 shadow-2xl transition-transform duration-500 group-hover:-translate-y-0.5 group-hover:scale-[1.03] ${cardSize}`}
           >
             {/* Search & filter bar */}
             <div className="flex items-center gap-1.5 rounded-lg border border-zinc-200 bg-zinc-50 px-2 py-1.5 text-[9px] text-zinc-500">
@@ -187,15 +199,9 @@ export function ServiceTileArt({
             backgroundSize: "20px 20px",
           }}
         />
-        <div
-          className={`relative flex h-full w-full items-center justify-center px-4 ${
-            isBanner ? "pb-24 pt-6" : "pb-10 pt-8"
-          }`}
-        >
+        <div className={`relative flex h-full w-full ${wrapperLayout}`}>
           <div
-            className={`w-full rounded-xl border border-white/20 bg-white/95 p-3 shadow-2xl transition-transform duration-500 group-hover:scale-105 ${
-              isBanner ? "max-w-lg p-5" : "max-w-[220px]"
-            }`}
+            className={`w-full rounded-xl border border-white/20 bg-white/95 shadow-2xl transition-transform duration-500 group-hover:-translate-y-0.5 group-hover:scale-[1.03] ${cardSize}`}
           >
             <div className="flex items-center justify-between border-b border-zinc-100 pb-2">
               <span className="inline-flex items-center gap-1 text-[10px] font-bold text-zinc-900">
@@ -246,15 +252,9 @@ export function ServiceTileArt({
           backgroundSize: "22px 22px",
         }}
       />
-      <div
-        className={`relative flex h-full w-full items-center justify-center px-4 ${
-          isBanner ? "pb-24 pt-6" : "pb-10 pt-8"
-        }`}
-      >
+      <div className={`relative flex h-full w-full ${wrapperLayout}`}>
         <div
-          className={`w-full rounded-xl border border-white/15 bg-zinc-950/90 p-3 shadow-2xl backdrop-blur-md transition-transform duration-500 group-hover:scale-105 ${
-            isBanner ? "max-w-lg p-5" : "max-w-[220px]"
-          }`}
+          className={`w-full rounded-xl border border-white/15 bg-zinc-950/90 shadow-2xl backdrop-blur-md transition-transform duration-500 group-hover:-translate-y-0.5 group-hover:scale-[1.03] ${cardSize}`}
         >
           <div className="flex items-center justify-between border-b border-white/10 pb-2">
             <span className="inline-flex items-center gap-1.5 text-[10px] font-semibold text-zinc-200">
