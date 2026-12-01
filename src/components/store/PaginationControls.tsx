@@ -3,7 +3,7 @@
 import { useRef, type RefObject } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 
-const SCROLL_HEADER_OFFSET_PX = 92;
+const SCROLL_HEADER_OFFSET_PX = 116;
 
 interface PaginationControlsProps {
   page: number;

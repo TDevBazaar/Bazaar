@@ -73,6 +73,9 @@ export function StoreCatalogClient({
   const router = useRouter();
   const searchParams = useSearchParams();
   const productsTopRef = useRef<HTMLDivElement | null>(null);
+  const headerCardRef = useRef<HTMLElement | null>(null);
+  const inlineSearchInputRef = useRef<HTMLInputElement | null>(null);
+  const dockedSearchInputRef = useRef<HTMLInputElement | null>(null);
   const storeCategories = useCategories();
   const storeMeta = useCatalogMeta();
 
@@ -134,6 +137,37 @@ export function StoreCatalogClient({
   };
 
   const [showFilters, setShowFilters] = useState(false);
+  const [isSearchDocked, setIsSearchDocked] = useState(false);
+
+  useEffect(() => {
+    const el = headerCardRef.current;
+    if (!el || typeof IntersectionObserver === "undefined") return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const entry = entries[0];
+        if (!entry) return;
+        setIsSearchDocked(
+          !entry.isIntersecting && entry.boundingClientRect.bottom <= 52
+        );
+      },
+      {
+        rootMargin: "-49px 0px 0px 0px",
+        threshold: 0,
+      }
+    );
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
+
+  useEffect(() => {
+    if (
+      !isSearchDocked &&
+      dockedSearchInputRef.current &&
+      document.activeElement === dockedSearchInputRef.current
+    ) {
+      inlineSearchInputRef.current?.focus({ preventScroll: true });
+    }
+  }, [isSearchDocked]);
 
   useEffect(() => {
     if (!showFilters) return;
@@ -278,7 +312,67 @@ export function StoreCatalogClient({
     activeCategoryObj?.name ?? lockedCategoryName ?? null;
 
   return (
-    <div className="mx-auto max-w-7xl px-4 pb-20 pt-8 sm:px-6 sm:pt-10 lg:px-8">
+    <div className="mx-auto max-w-7xl px-4 pb-20 pt-6 sm:px-6 sm:pt-8 lg:px-8">
+      {/* Barra fija compacta al hacer scroll: solo buscador + botón Filtros */}
+      <div
+        aria-hidden={!isSearchDocked}
+        className={`fixed inset-x-0 top-12 z-30 border-b border-zinc-200/80 bg-white/95 shadow-sm shadow-zinc-900/5 backdrop-blur-md transition-all duration-200 ease-out ${
+          isSearchDocked
+            ? "translate-y-0 opacity-100"
+            : "pointer-events-none -translate-y-2 opacity-0"
+        }`}
+      >
+        <div className="mx-auto flex max-w-7xl items-center gap-2 px-4 py-2 sm:px-6 lg:px-8">
+          <div className="relative min-w-0 flex-1">
+            <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-400" />
+            <input
+              ref={dockedSearchInputRef}
+              type="search"
+              value={filters.q}
+              onChange={(e) =>
+                setFilters((prev) => ({ ...prev, q: e.target.value }))
+              }
+              placeholder="Buscar productos..."
+              aria-label="Buscar productos"
+              tabIndex={isSearchDocked ? 0 : -1}
+              className="h-9.5 w-full rounded-full border border-zinc-200 bg-zinc-50/80 pl-10 pr-9 text-sm text-zinc-950 placeholder:text-zinc-400 transition focus:border-violet-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-violet-500/20"
+            />
+            {filters.q && (
+              <button
+                type="button"
+                onClick={() => setFilters((prev) => ({ ...prev, q: "" }))}
+                aria-label="Limpiar búsqueda"
+                tabIndex={isSearchDocked ? 0 : -1}
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-full p-1 text-zinc-400 hover:bg-zinc-200/70 hover:text-zinc-700"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            )}
+          </div>
+
+          <button
+            type="button"
+            onClick={() => setShowFilters(true)}
+            aria-expanded={showFilters}
+            aria-haspopup="dialog"
+            tabIndex={isSearchDocked ? 0 : -1}
+            className={`inline-flex h-9.5 shrink-0 items-center gap-1.5 rounded-full border px-3.5 text-xs font-semibold transition sm:px-4 ${
+              showFilters || activeCount > 0
+                ? "border-violet-300 bg-violet-50 text-violet-800"
+                : "border-zinc-200 bg-white text-zinc-800 hover:border-violet-300 hover:bg-violet-50/60"
+            }`}
+          >
+            <SlidersHorizontal className="h-3.5 w-3.5" />
+            <span>Filtros</span>
+            {activeCount > 0 && (
+              <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-[#6018F8] px-1.5 text-[10px] font-bold text-white tabular-nums">
+                {activeCount}
+              </span>
+            )}
+          </button>
+        </div>
+      </div>
+
       {/* Breadcrumb semántico cuando es una página de categoría SEO */}
       {lockedCategory && (
         <nav
@@ -300,7 +394,10 @@ export function StoreCatalogClient({
       )}
 
       {/* Cabecera editorial de la tienda */}
-      <section className="relative overflow-hidden rounded-3xl border border-zinc-200/90 bg-white/90 p-5 shadow-xs backdrop-blur-xs sm:p-7 lg:p-8">
+      <section
+        ref={headerCardRef}
+        className="relative overflow-hidden rounded-3xl border border-zinc-200/90 bg-white/90 p-5 shadow-xs backdrop-blur-xs sm:p-7 lg:p-8"
+      >
         <div
           aria-hidden="true"
           className="pointer-events-none absolute -right-24 -top-24 h-64 w-64 rounded-full bg-violet-500/12 blur-3xl"
@@ -344,6 +441,7 @@ export function StoreCatalogClient({
           <div className="relative flex-1">
             <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-400" />
             <input
+              ref={inlineSearchInputRef}
               type="search"
               value={filters.q}
               onChange={(e) =>

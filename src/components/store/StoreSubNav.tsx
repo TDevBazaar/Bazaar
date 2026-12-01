@@ -30,7 +30,7 @@ export function StoreSubNav() {
       !pathname.startsWith("/tienda/admin"));
 
   return (
-    <div className="sticky top-16 z-40 border-b border-zinc-200/80 bg-white/92 backdrop-blur-md">
+    <div className="sticky top-0 z-40 border-b border-zinc-200/80 bg-white/95 shadow-2xs backdrop-blur-md">
       <div className="mx-auto flex h-12 max-w-7xl items-center justify-between gap-2 px-4 sm:px-6 lg:px-8">
         <div className="flex items-center gap-1 overflow-x-auto py-1">
           <Link
@@ -104,11 +104,6 @@ export function StoreSubNav() {
             <span className="text-xs font-semibold">Mi cuenta</span>
           </Link>
         </div>
-      </div>
-
-      {/* Franja informativa */}
-      <div className="bg-zinc-950 px-4 py-1 text-center text-[10.5px] font-medium tracking-[0.22em] text-white/90">
-        TIENDA DE TECNOLOGÍA · PEDIDOS POR WHATSAPP
       </div>
     </div>
   );

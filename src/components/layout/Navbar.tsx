@@ -17,7 +17,7 @@ const navLinks = [
   { href: "/consulta", label: "Consulta Gratis" },
 ];
 
-export function Navbar() {
+export function Navbar({ sticky = true }: { sticky?: boolean } = {}) {
   const pathname = usePathname();
   const [openedPath, setOpenedPath] = useState<string | null>(null);
   const [scrolled, setScrolled] = useState(false);
@@ -29,11 +29,12 @@ export function Navbar() {
   const open = openedPath === pathname;
 
   useEffect(() => {
+    if (!sticky) return;
     const onScroll = () => setScrolled(window.scrollY > 16);
     onScroll();
     window.addEventListener("scroll", onScroll, { passive: true });
     return () => window.removeEventListener("scroll", onScroll);
-  }, []);
+  }, [sticky]);
 
   const whatsappHref = getWhatsAppUrl(
     "Hola Deve, estoy interesado en consultar por sus servicios."
@@ -41,10 +42,14 @@ export function Navbar() {
 
   return (
     <header
-      className={`fixed inset-x-0 top-0 z-50 transition-all duration-300 ${
-        scrolled || open
-          ? "border-b border-zinc-200 bg-white/95 backdrop-blur-xl shadow-sm shadow-zinc-900/5"
-          : "border-b border-zinc-100/80 bg-white/80 backdrop-blur-md"
+      className={`${
+        sticky ? "fixed inset-x-0 top-0" : "relative"
+      } z-50 transition-all duration-300 ${
+        !sticky
+          ? "border-b border-zinc-200/80 bg-white"
+          : scrolled || open
+            ? "border-b border-zinc-200 bg-white/95 backdrop-blur-xl shadow-sm shadow-zinc-900/5"
+            : "border-b border-zinc-100/80 bg-white/80 backdrop-blur-md"
       }`}
     >
       <nav
@@ -154,7 +159,9 @@ export function Navbar() {
       {open && (
         <div
           id="mobile-menu"
-          className="border-t border-zinc-200 bg-white px-4 pb-6 pt-4 shadow-lg md:hidden"
+          className={`${
+            sticky ? "" : "absolute inset-x-0 top-full"
+          } border-t border-zinc-200 bg-white px-4 pb-6 pt-4 shadow-lg md:hidden`}
         >
           <ul className="flex flex-col gap-1">
             {navLinks.map((item) => (

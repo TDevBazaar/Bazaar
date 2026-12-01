@@ -197,7 +197,7 @@ export function CartClient() {
           })}
         </ul>
 
-        <aside className="rounded-3xl border border-zinc-200 bg-white p-5 shadow-xs sm:p-6 lg:sticky lg:top-32 lg:col-span-4">
+        <aside className="rounded-3xl border border-zinc-200 bg-white p-5 shadow-xs sm:p-6 lg:sticky lg:top-20 lg:col-span-4">
           <h2 className="font-display text-lg font-bold text-zinc-950">
             Resumen del pedido
           </h2>
