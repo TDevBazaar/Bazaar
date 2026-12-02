@@ -13,10 +13,8 @@ import {
   Trash2,
 } from "lucide-react";
 import { toast } from "sonner";
-import {
-  ZoomableThumb,
-  type PreviewImageData,
-} from "@/components/store/ImagePreviewModal";
+import { type PreviewImageData } from "@/components/store/ImagePreviewModal";
+import { LazyImage } from "@/components/store/LazyImage";
 import { ShareModal } from "@/components/store/ShareModal";
 import {
   fetchMyAffiliations,
@@ -24,7 +22,7 @@ import {
   type AdminSellerProfile,
   type MyAffiliationItem,
 } from "@/lib/store/admin-api";
-import { formatPrice, formatPriceLabel } from "@/lib/store/format";
+import { formatPriceLabel } from "@/lib/store/format";
 import { formatCommissionText } from "@/lib/store/powergy-api";
 import { buildAffiliateProductUrl } from "@/lib/store/referral";
 import {
@@ -246,11 +244,17 @@ export function AffiliationsTab({
           </Link>
         </div>
       ) : (
-        <ul className="space-y-2.5">
+        <div className="grid grid-cols-2 gap-3.5 sm:gap-5 md:grid-cols-3 lg:grid-cols-4">
           {items.map((item) => {
             const available = item.productIsActive && item.allowAffiliates;
             const isSelected = selectedProductIds.includes(item.productId);
-            const commissionLabel = formatCommissionText(
+            const commissionShort = formatCommissionText(
+              item.commissionType,
+              item.commissionValue,
+              undefined,
+              { includeCurrencyCode: false }
+            );
+            const commissionFull = formatCommissionText(
               item.commissionType,
               item.commissionValue,
               item.effectivePriceUsd ?? undefined
@@ -258,98 +262,133 @@ export function AffiliationsTab({
             const shareUrl = myHandle
               ? buildAffiliateProductUrl(myHandle, item.productSlug)
               : "";
+            const effectivePrice = item.effectivePriceUsd ?? 0;
 
             return (
-              <li
-                key={item.id}
-                className={`flex flex-col gap-3 rounded-2xl border bg-white p-3.5 sm:flex-row sm:items-center ${
-                  !available
-                    ? "border-amber-200 bg-amber-50/40"
-                    : isSelected
-                      ? "border-[#6018F8] ring-1 ring-[#6018F8]/30"
-                      : "border-zinc-200"
-                }`}
-              >
-                <div className="flex min-w-0 flex-1 items-center gap-3">
-                  {available && (
-                    <input
-                      type="checkbox"
-                      checked={isSelected}
-                      onChange={() => toggleSelect(item.productId)}
-                      aria-label={`Seleccionar ${item.productName} para compartir`}
-                      className="h-4 w-4 shrink-0 accent-[#6018F8]"
-                    />
-                  )}
-                  <ZoomableThumb
-                    src={item.primaryImage}
-                    alt={item.productName}
-                    onPreview={onPreviewImage}
-                    className="h-14 w-14 rounded-xl"
-                  />
-                  <div className="min-w-0 flex-1">
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      <span className="text-[11px] font-bold uppercase tracking-wider text-violet-700">
-                        {item.categoryName}
+              <article key={item.id} className="group min-w-0">
+                {/* Tarjeta vertical 4:5 igual al catálogo */}
+                <div
+                  className={`relative aspect-[4/5] w-full overflow-hidden rounded-[1.5rem] bg-zinc-100 shadow-xs transition duration-300 ${
+                    !available
+                      ? "ring-2 ring-amber-300/90"
+                      : isSelected
+                        ? "ring-2 ring-[#6018F8]"
+                        : "ring-1 ring-zinc-200/80 group-hover:shadow-lg group-hover:shadow-violet-900/10 group-hover:ring-violet-300"
+                  }`}
+                >
+                  <button
+                    type="button"
+                    onClick={() =>
+                      item.primaryImage &&
+                      onPreviewImage({
+                        src: item.primaryImage,
+                        alt: item.productName,
+                      })
+                    }
+                    aria-label={`Ampliar foto de ${item.productName}`}
+                    className="block h-full w-full text-left focus-visible:outline-none"
+                  >
+                    {item.primaryImage ? (
+                      <LazyImage
+                        src={item.primaryImage}
+                        alt={item.productName}
+                        sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 25vw"
+                        wrapperClassName="h-full w-full"
+                        className={`transition-transform duration-500 group-hover:scale-[1.06] ${
+                          !available ? "opacity-65 grayscale-[30%]" : ""
+                        }`}
+                      />
+                    ) : (
+                      <span className="flex h-full w-full items-center justify-center text-xs font-semibold text-zinc-400">
+                        Sin foto
                       </span>
-                      {commissionLabel && available ? (
-                        <span className="rounded-full bg-emerald-100 px-2.5 py-0.5 text-[10.5px] font-bold text-emerald-800">
-                          Comisión: {commissionLabel}
-                        </span>
-                      ) : (
-                        <span className="rounded-full bg-amber-100 px-2.5 py-0.5 text-[10.5px] font-bold text-amber-900">
-                          {!item.productIsActive
-                            ? "Producto pausado"
-                            : "Afiliados desactivados por el dueño"}
-                        </span>
-                      )}
-                    </div>
-                    <p className="mt-0.5 truncate text-sm font-bold text-zinc-950">
-                      {item.productName}
-                    </p>
-                    <div className="mt-1 flex flex-wrap items-center gap-2 text-[11px] text-zinc-500">
-                      <span>
-                        Dueño:{" "}
-                        {item.ownerHandle ? (
-                          <Link
-                            href={`/tienda/vendedor/${encodeURIComponent(item.ownerHandle)}`}
-                            className="font-semibold text-violet-700 hover:underline"
-                          >
-                            {item.ownerDisplayName} (@{item.ownerHandle})
-                          </Link>
-                        ) : (
-                          <span className="font-semibold text-zinc-700">
-                            {item.ownerDisplayName}
-                          </span>
-                        )}
-                      </span>
-                      <span>·</span>
-                      <span className="font-semibold text-zinc-800 tabular-nums">
-                        {item.effectivePriceUsd && item.effectivePriceUsd > 0
-                          ? formatPrice(item.effectivePriceUsd)
-                          : formatPriceLabel(0)}
-                      </span>
-                      <span>·</span>
-                      <span className="inline-flex items-center gap-1 text-zinc-600">
-                        <MessageCircle className="h-3 w-3 text-emerald-600" />
-                        {item.ownerAffiliateOrderRouting === "affiliate"
-                          ? "WhatsApp directo a ti"
-                          : "WhatsApp al dueño (con alerta para ti)"}
-                      </span>
-                    </div>
-                  </div>
-                </div>
+                    )}
+                  </button>
 
-                <div className="flex flex-wrap items-center justify-end gap-1.5 border-t border-zinc-100 pt-2.5 sm:border-t-0 sm:pt-0">
-                  {available && shareUrl && (
-                    <>
-                      <button
-                        type="button"
-                        onClick={() => setSharingItem(item)}
-                        className="inline-flex h-9 items-center gap-1.5 rounded-full bg-[#6018F8] px-3.5 text-xs font-semibold text-white transition hover:bg-[#5010E8]"
+                  {/* Degradado inferior sutil */}
+                  <div className="pointer-events-none absolute inset-x-0 bottom-0 h-24 bg-gradient-to-t from-black/45 via-black/15 to-transparent" />
+
+                  {/* Arriba izquierda: selector + comisión o aviso */}
+                  <div className="absolute left-2.5 top-2.5 right-22 flex flex-wrap items-center gap-1">
+                    {available && (
+                      <label
+                        title="Seleccionar para compartir en publicación"
+                        className="inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-full border border-zinc-200/80 bg-white/92 shadow-xs backdrop-blur-xs transition hover:scale-105"
                       >
-                        <Share2 className="h-3.5 w-3.5" />
-                        Compartir
-                      </button>
+                        <input
+                          type="checkbox"
+                          checked={isSelected}
+                          onChange={() => toggleSelect(item.productId)}
+                          aria-label={`Seleccionar ${item.productName} para compartir`}
+                          className="h-3.5 w-3.5 cursor-pointer accent-[#6018F8]"
+                        />
+                      </label>
+                    )}
+                    {commissionShort && available ? (
+                      <span
+                        title={
+                          commissionFull
+                            ? `Comisión: ${commissionFull}`
+                            : undefined
+                        }
+                        className="inline-flex items-center gap-0.5 rounded-full bg-emerald-600/95 px-2 py-0.5 text-[10px] font-bold text-white shadow-xs"
+                      >
+                        <Handshake className="h-2.5 w-2.5" />
+                        {commissionShort}
+                      </span>
+                    ) : (
+                      <span className="pointer-events-none rounded-full bg-amber-500 px-2 py-0.5 text-[10px] font-bold text-white shadow-xs">
+                        {!item.productIsActive ? "Pausado" : "Sin afiliados"}
+                      </span>
+                    )}
+                  </div>
+
+                  {/* Arriba derecha: Ver producto + Quitar afiliación */}
+                  <div className="absolute right-2.5 top-2.5 flex items-center gap-1.5">
+                    <Link
+                      href={`/tienda/${encodeURIComponent(item.productSlug)}`}
+                      aria-label={`Ver ${item.productName}`}
+                      title="Ver ficha del producto"
+                      className="flex h-8.5 w-8.5 items-center justify-center rounded-full border border-zinc-200/80 bg-white/92 text-zinc-700 shadow-xs backdrop-blur-xs transition hover:scale-105 hover:border-violet-300 hover:text-[#6018F8]"
+                    >
+                      <ExternalLink className="h-3.5 w-3.5" />
+                    </Link>
+                    <button
+                      type="button"
+                      onClick={() => void handleUnsubscribe(item)}
+                      disabled={removingId === item.productId}
+                      aria-label={`Dejar de promocionar ${item.productName}`}
+                      title="Dejar de ser afiliado de este producto"
+                      className="flex h-8.5 w-8.5 items-center justify-center rounded-full border border-zinc-200/80 bg-white/92 text-rose-600 shadow-xs backdrop-blur-xs transition hover:scale-105 hover:border-rose-600 hover:bg-rose-600 hover:text-white disabled:opacity-45"
+                    >
+                      {removingId === item.productId ? (
+                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                      ) : (
+                        <Trash2 className="h-3.5 w-3.5" />
+                      )}
+                    </button>
+                  </div>
+
+                  {/* Abajo dentro de la imagen: Compartir (píldora) + Copiar enlace (circular) */}
+                  <div className="absolute inset-x-2.5 bottom-2.5 flex items-center gap-1.5 sm:inset-x-3 sm:bottom-3 sm:gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setSharingItem(item)}
+                      disabled={!available || !shareUrl}
+                      title={
+                        available && shareUrl
+                          ? "Compartir enlace de afiliado por WhatsApp o Facebook"
+                          : "Producto no disponible para compartir"
+                      }
+                      className="flex h-9.5 min-w-0 flex-1 items-center justify-center gap-1.5 rounded-full bg-[#6018F8] px-3 text-xs font-semibold text-white shadow-sm shadow-violet-950/25 transition hover:bg-[#5010E8] disabled:bg-zinc-900/60 disabled:opacity-60 sm:h-10 sm:text-sm"
+                    >
+                      <Share2 className="h-3.5 w-3.5 shrink-0" />
+                      <span className="truncate">
+                        {available ? "Compartir" : "No disponible"}
+                      </span>
+                    </button>
+
+                    {available && shareUrl && (
                       <button
                         type="button"
                         onClick={() =>
@@ -358,39 +397,65 @@ export function AffiliationsTab({
                             `Enlace de afiliado copiado para “${item.productName}”`
                           )
                         }
+                        aria-label={`Copiar enlace de afiliado de ${item.productName}`}
                         title="Copiar enlace de afiliado"
-                        className="inline-flex h-9 items-center gap-1 rounded-full border border-violet-200 bg-violet-50 px-3 text-xs font-semibold text-violet-800 transition hover:bg-violet-100"
+                        className="flex h-9.5 w-9.5 shrink-0 items-center justify-center rounded-full bg-white/95 text-zinc-900 shadow-sm backdrop-blur-xs transition hover:scale-105 hover:bg-white hover:text-[#6018F8] sm:h-10 sm:w-10"
                       >
-                        <Copy className="h-3.5 w-3.5" />
-                        Copiar
+                        <Copy className="h-4 w-4" />
                       </button>
-                    </>
-                  )}
+                    )}
+                  </div>
+                </div>
+
+                {/* Pie mínimo igual al catálogo */}
+                <div className="mt-2.5 px-1">
                   <Link
                     href={`/tienda/${encodeURIComponent(item.productSlug)}`}
-                    className="inline-flex h-9 items-center gap-1 rounded-full border border-zinc-200 bg-white px-3 text-xs font-semibold text-zinc-700 hover:bg-zinc-50"
+                    className="block focus-visible:outline-none"
                   >
-                    <ExternalLink className="h-3.5 w-3.5" />
-                    Ver
+                    <p className="truncate font-display text-sm font-semibold text-zinc-950 transition group-hover:text-[#6018F8]">
+                      {item.productName}
+                    </p>
                   </Link>
-                  <button
-                    type="button"
-                    onClick={() => void handleUnsubscribe(item)}
-                    disabled={removingId === item.productId}
-                    title="Dejar de ser afiliado de este producto"
-                    className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-rose-200 bg-rose-50 text-rose-600 transition hover:bg-rose-100 disabled:opacity-50"
-                  >
-                    {removingId === item.productId ? (
-                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                    ) : (
-                      <Trash2 className="h-3.5 w-3.5" />
-                    )}
-                  </button>
+
+                  {item.ownerHandle ? (
+                    <Link
+                      href={`/tienda/vendedor/${encodeURIComponent(item.ownerHandle)}`}
+                      className="mt-0.5 inline-flex max-w-full items-center gap-1 text-[11px] font-medium text-zinc-500 transition hover:text-[#6018F8]"
+                    >
+                      <Store className="h-3 w-3 shrink-0 text-zinc-400" />
+                      <span className="truncate">Por {item.ownerDisplayName}</span>
+                    </Link>
+                  ) : (
+                    <p className="mt-0.5 inline-flex max-w-full items-center gap-1 text-[11px] font-medium text-zinc-500">
+                      <Store className="h-3 w-3 shrink-0 text-zinc-400" />
+                      <span className="truncate">Por {item.ownerDisplayName}</span>
+                    </p>
+                  )}
+
+                  <div className="mt-1 flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+                    <span
+                      className={`font-display text-sm font-bold tabular-nums ${
+                        effectivePrice > 0 ? "text-zinc-950" : "text-violet-700"
+                      }`}
+                    >
+                      {formatPriceLabel(effectivePrice)}
+                    </span>
+                  </div>
+
+                  <p className="mt-0.5 inline-flex max-w-full items-center gap-1 text-[10.5px] font-medium text-zinc-500">
+                    <MessageCircle className="h-3 w-3 shrink-0 text-emerald-600" />
+                    <span className="truncate">
+                      {item.ownerAffiliateOrderRouting === "affiliate"
+                        ? "WhatsApp directo a ti"
+                        : "WhatsApp al dueño"}
+                    </span>
+                  </p>
                 </div>
-              </li>
+              </article>
             );
           })}
-        </ul>
+        </div>
       )}
 
       {sharingItem && myHandle && (

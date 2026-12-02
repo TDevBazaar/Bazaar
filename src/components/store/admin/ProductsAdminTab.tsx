@@ -1159,7 +1159,9 @@ export function ProductsAdminTab({
             const commLabel = p.allow_affiliates
               ? formatCommissionText(
                   p.affiliate_commission_type,
-                  p.affiliate_commission_value
+                  p.affiliate_commission_value,
+                  undefined,
+                  { includeCurrencyCode: false }
                 )
               : null;
             const canShare = p.isActive && !p.moderated_at;
@@ -1167,15 +1169,15 @@ export function ProductsAdminTab({
               !isSuperAdmin && !p.isActive && Boolean(p.moderated_at);
 
             return (
-              <article key={p.id} className="group">
-                {/* Tarjeta todo-imagen compacta estilo catálogo */}
+              <article key={p.id} className="group min-w-0">
+                {/* Tarjeta todo-imagen compacta (misma proporción 4:5 que el catálogo) */}
                 <div
-                  className={`relative aspect-square w-full overflow-hidden rounded-2xl border bg-zinc-50 shadow-2xs transition-all duration-300 sm:aspect-[4/3] ${
+                  className={`relative aspect-[4/5] w-full overflow-hidden rounded-[1.5rem] bg-zinc-100 shadow-xs transition duration-300 ${
                     p.moderated_at && !p.isActive
-                      ? "border-rose-300 ring-2 ring-rose-300/60"
+                      ? "ring-2 ring-rose-400/80"
                       : p.isActive && isSelected
-                        ? "border-emerald-500 ring-2 ring-emerald-500/30"
-                        : "border-zinc-200/90 hover:-translate-y-0.5 hover:border-violet-300 hover:shadow-lg hover:shadow-violet-900/10"
+                        ? "ring-2 ring-emerald-500"
+                        : "ring-1 ring-zinc-200/80 group-hover:shadow-lg group-hover:shadow-violet-900/10 group-hover:ring-violet-300"
                   }`}
                 >
                   <button
@@ -1238,15 +1240,11 @@ export function ProductsAdminTab({
                         {p.moderated_at ? "Retirado" : "Oculto"}
                       </span>
                     )}
-                    {hasDiscount ? (
-                      <span className="pointer-events-none rounded-full bg-rose-600 px-2 py-0.5 text-[10px] font-bold text-white shadow-xs tabular-nums">
-                        -{Math.round(p.discount_percent!)}%
-                      </span>
-                    ) : p.oferta ? (
+                    {!hasDiscount && p.oferta && (
                       <span className="pointer-events-none rounded-full bg-rose-600 px-2 py-0.5 text-[10px] font-bold text-white shadow-xs">
                         Oferta
                       </span>
-                    ) : null}
+                    )}
                     {(p.top_ventas || p.top_rank !== null) && (
                       <span className="pointer-events-none inline-flex items-center gap-0.5 rounded-full bg-zinc-950/85 px-2 py-0.5 text-[10px] font-semibold text-white backdrop-blur-xs">
                         <Sparkles className="h-2.5 w-2.5 text-violet-300" />
@@ -1363,12 +1361,12 @@ export function ProductsAdminTab({
                 </div>
 
                 {/* Pie mínimo igual al catálogo: solo nombre y precio */}
-                <div className="mt-2 px-1">
-                  <p className="truncate font-display text-sm font-bold text-zinc-950">
+                <div className="mt-2.5 px-1">
+                  <p className="truncate font-display text-sm font-semibold text-zinc-950">
                     {p.name}
                   </p>
 
-                  <div className="mt-0.5 flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5">
+                  <div className="mt-1 flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
                     <span
                       className={`font-display text-sm font-bold tabular-nums ${
                         hasDiscount
@@ -1381,9 +1379,14 @@ export function ProductsAdminTab({
                       {formatPriceLabel(effectivePrice)}
                     </span>
                     {hasDiscount && (
-                      <span className="text-xs text-zinc-400 line-through tabular-nums">
-                        {formatPrice(origPrice)}
-                      </span>
+                      <>
+                        <span className="text-xs font-medium text-zinc-400 line-through tabular-nums">
+                          {formatPrice(origPrice)}
+                        </span>
+                        <span className="rounded-full bg-rose-100 px-1.5 py-0.5 text-[10.5px] font-bold leading-none text-rose-700 tabular-nums">
+                          -{Math.round(p.discount_percent!)}%
+                        </span>
+                      </>
                     )}
                   </div>
 
