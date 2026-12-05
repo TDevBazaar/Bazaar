@@ -5,8 +5,10 @@ import { useEffect, useState, useSyncExternalStore } from "react";
 import {
   Check,
   Copy,
+  Download,
   ExternalLink,
   Handshake,
+  Image as ImageIcon,
   Loader2,
   Share2,
 } from "lucide-react";
@@ -14,13 +16,19 @@ import { toast } from "sonner";
 import { AdminModal } from "@/components/store/admin/AdminModal";
 import {
   buildFacebookShareUrl,
+  buildShareImageFileName,
   buildWhatsAppShareUrl,
+  canNativeShareImageFiles,
+  downloadShareImageAsset,
+  fetchSharePreviewAsset,
+  shareImageFileNative,
+  type LoadedShareImage,
 } from "@/lib/store/share";
 
 const emptySubscribe = () => () => {};
 const getCanNativeShare = () =>
   typeof navigator !== "undefined" && typeof navigator.share === "function";
-const getServerCanNativeShare = () => false;
+const getServerFalse = () => false;
 
 export function WhatsAppIcon({ className = "h-4 w-4" }: { className?: string }) {
   return (
@@ -74,15 +82,24 @@ export function ShareModal({
   isAffiliateLink = false,
 }: ShareModalProps) {
   const [copiedKey, setCopiedKey] = useState<"url" | "msg" | null>(null);
-  const [loadedPreview, setLoadedPreview] = useState("");
+  const [previewAsset, setPreviewAsset] = useState<LoadedShareImage | null>(
+    null
+  );
   const [failedPreview, setFailedPreview] = useState("");
+  const [sharingImage, setSharingImage] = useState(false);
+
   const canNativeShare = useSyncExternalStore(
     emptySubscribe,
     getCanNativeShare,
-    getServerCanNativeShare
+    getServerFalse
+  );
+  const canShareFiles = useSyncExternalStore(
+    emptySubscribe,
+    canNativeShareImageFiles,
+    getServerFalse
   );
 
-  // Pre-calienta la página HTML (meta tags OG); la imagen JPEG se carga directo en el preview visual
+  // Pre-calienta la página HTML (meta tags OG) para envíos por enlace
   useEffect(() => {
     if (!open || !url) return;
     const controller = new AbortController();
@@ -93,7 +110,66 @@ export function ShareModal({
     return () => controller.abort();
   }, [open, url]);
 
-  const copyValue = async (value: string, key: "url" | "msg", label: string) => {
+  // Una sola descarga alimenta la vista previa Y deja el archivo JPEG listo en RAM (0 ms al pulsar compartir)
+  useEffect(() => {
+    if (!open || !previewImagePath) return;
+    let cancelled = false;
+    const controller = new AbortController();
+    const targetPath = previewImagePath;
+    const fileName = buildShareImageFileName(title, "deve-tienda-producto");
+
+    fetchSharePreviewAsset(targetPath, fileName, controller.signal)
+      .then((asset) => {
+        if (cancelled) {
+          URL.revokeObjectURL(asset.objectUrl);
+          return;
+        }
+        setPreviewAsset(asset);
+      })
+      .catch((err) => {
+        if (
+          cancelled ||
+          (err instanceof DOMException && err.name === "AbortError")
+        ) {
+          return;
+        }
+        setFailedPreview(targetPath);
+      });
+
+    return () => {
+      cancelled = true;
+      controller.abort();
+    };
+  }, [open, previewImagePath, title]);
+
+  // Libera la URL local del blob cuando cambia o se desmonta
+  useEffect(() => {
+    return () => {
+      if (previewAsset) {
+        URL.revokeObjectURL(previewAsset.objectUrl);
+      }
+    };
+  }, [previewAsset]);
+
+  const activeAsset =
+    previewImagePath && previewAsset?.path === previewImagePath
+      ? previewAsset
+      : null;
+  const isReady = Boolean(activeAsset);
+  const isFailed =
+    Boolean(previewImagePath) &&
+    failedPreview === previewImagePath &&
+    !activeAsset;
+  const isLoadingPreview = Boolean(previewImagePath) && !isReady && !isFailed;
+
+  const waHref = buildWhatsAppShareUrl(message);
+  const fbHref = buildFacebookShareUrl(url, quote || title);
+
+  const copyValue = async (
+    value: string,
+    key: "url" | "msg",
+    label: string
+  ) => {
     try {
       await navigator.clipboard.writeText(value);
       setCopiedKey(key);
@@ -104,7 +180,28 @@ export function ShareModal({
     }
   };
 
+  const handleShareDirectImage = async () => {
+    if (!activeAsset || sharingImage) return;
+    setSharingImage(true);
+    try {
+      const result = await shareImageFileNative({
+        file: activeAsset.file,
+        title,
+        text: message,
+      });
+      if (result === "unsupported") {
+        window.open(waHref, "_blank", "noopener,noreferrer");
+      }
+    } finally {
+      setSharingImage(false);
+    }
+  };
+
   const handleNativeShare = async () => {
+    if (activeAsset && canShareFiles) {
+      await handleShareDirectImage();
+      return;
+    }
     if (!getCanNativeShare()) return;
     try {
       await navigator.share({
@@ -117,8 +214,11 @@ export function ShareModal({
     }
   };
 
-  const waHref = buildWhatsAppShareUrl(message);
-  const fbHref = buildFacebookShareUrl(url, quote || title);
+  const handleDownloadImage = () => {
+    if (!activeAsset) return;
+    downloadShareImageAsset(activeAsset);
+    toast.success("Imagen guardada (lista para enviar en WhatsApp o redes)");
+  };
 
   return (
     <AdminModal
@@ -131,7 +231,7 @@ export function ShareModal({
           Compartir
         </span>
       }
-      description="Comparte directo en WhatsApp o Facebook con vista previa visual, o copia el enlace."
+      description="Envía la imagen directamente a WhatsApp, Estados o redes sin esperar a que cargue la vista previa."
     >
       <div className="space-y-4">
         <div className="flex items-center gap-3 rounded-2xl border border-zinc-200 bg-zinc-50/80 p-3">
@@ -145,7 +245,9 @@ export function ShareModal({
           <div className="min-w-0 flex-1">
             <p className="truncate text-sm font-bold text-zinc-950">{title}</p>
             {subtitle && (
-              <p className="mt-0.5 truncate text-xs text-zinc-600">{subtitle}</p>
+              <p className="mt-0.5 truncate text-xs text-zinc-600">
+                {subtitle}
+              </p>
             )}
             {isAffiliateLink && (
               <span className="mt-1 inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2 py-0.5 text-[10.5px] font-bold text-emerald-800">
@@ -156,18 +258,25 @@ export function ShareModal({
           </div>
         </div>
 
-        {open && previewImagePath && (() => {
-          const isReady = loadedPreview === previewImagePath;
-          const isFailed = failedPreview === previewImagePath;
-          const isLoadingPreview = !isReady && !isFailed;
-          return (
-            <div className="overflow-hidden rounded-2xl border border-zinc-200 bg-zinc-50">
-              <div className="flex items-center justify-between border-b border-zinc-200/80 px-3 py-1.5 text-[10.5px] font-semibold text-zinc-500">
-                <span>Vista previa en WhatsApp y Facebook</span>
+        {open && previewImagePath && (
+          <div className="overflow-hidden rounded-2xl border border-zinc-200 bg-zinc-50">
+            <div className="flex items-center justify-between gap-2 border-b border-zinc-200/80 px-3 py-1.5 text-[10.5px] font-semibold text-zinc-500">
+              <span>Tarjeta lista para compartir</span>
+              <div className="flex items-center gap-2">
+                {isReady && (
+                  <button
+                    type="button"
+                    onClick={handleDownloadImage}
+                    className="inline-flex items-center gap-1 rounded-full bg-white px-2 py-0.5 text-[10.5px] font-semibold text-zinc-800 shadow-2xs ring-1 ring-zinc-200 transition hover:bg-violet-50 hover:text-violet-800"
+                  >
+                    <Download className="h-3 w-3" />
+                    Guardar
+                  </button>
+                )}
                 {isReady ? (
                   <span className="text-emerald-700">Lista ✓</span>
                 ) : isFailed ? (
-                  <span>Sin vista previa</span>
+                  <span>Sin imagen</span>
                 ) : (
                   <span className="inline-flex items-center gap-1.5 text-violet-700">
                     <Loader2 className="h-3 w-3 animate-spin" />
@@ -175,55 +284,92 @@ export function ShareModal({
                   </span>
                 )}
               </div>
-              <div className="relative aspect-[800/420] w-full bg-zinc-100">
-                {isLoadingPreview && (
-                  <div className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-2 bg-zinc-100/90 text-xs font-medium text-zinc-600">
-                    <Loader2 className="h-6 w-6 animate-spin text-[#6018F8]" />
-                    <span>Preparando vista previa…</span>
-                  </div>
-                )}
-                {isFailed ? (
-                  <div className="flex h-full w-full items-center justify-center px-4 text-center text-xs text-zinc-500">
-                    No se pudo cargar la vista previa, pero el enlace funciona correctamente.
-                  </div>
-                ) : (
-                  <img
-                    key={previewImagePath}
-                    src={previewImagePath}
-                    alt={`Vista previa de ${title}`}
-                    onLoad={() => setLoadedPreview(previewImagePath)}
-                    onError={() => setFailedPreview(previewImagePath)}
-                    className={`h-full w-full object-cover transition-opacity duration-300 ${
-                      isReady ? "opacity-100" : "opacity-0"
-                    }`}
-                  />
-                )}
-              </div>
             </div>
-          );
-        })()}
+            <div className="relative aspect-[800/420] w-full bg-zinc-100">
+              {isLoadingPreview && (
+                <div className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-2 bg-zinc-100/90 text-xs font-medium text-zinc-600">
+                  <Loader2 className="h-6 w-6 animate-spin text-[#6018F8]" />
+                  <span>Preparando imagen…</span>
+                </div>
+              )}
+              {isFailed ? (
+                <div className="flex h-full w-full items-center justify-center px-4 text-center text-xs text-zinc-500">
+                  No se pudo cargar la tarjeta, pero el enlace funciona correctamente.
+                </div>
+              ) : activeAsset ? (
+                <img
+                  src={activeAsset.objectUrl}
+                  alt={`Vista previa de ${title}`}
+                  className="h-full w-full object-cover"
+                />
+              ) : null}
+            </div>
+          </div>
+        )}
 
-        <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-          <a
-            href={waHref}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="inline-flex h-11 items-center justify-center gap-2 rounded-full bg-[#25D366] px-4 text-xs font-bold text-white shadow-xs transition hover:bg-[#1FB858]"
-          >
-            <WhatsAppIcon className="h-4 w-4" />
-            Compartir por WhatsApp
-          </a>
+        {canShareFiles && previewImagePath && !isFailed ? (
+          <div className="space-y-2.5">
+            <button
+              type="button"
+              onClick={() => void handleShareDirectImage()}
+              disabled={!isReady || sharingImage}
+              className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-full bg-[#25D366] px-4 text-xs font-bold text-white shadow-xs transition hover:bg-[#1FB858] disabled:opacity-65"
+            >
+              {isLoadingPreview || sharingImage ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : (
+                <ImageIcon className="h-4 w-4" />
+              )}
+              {isLoadingPreview
+                ? "Preparando imagen…"
+                : "Enviar imagen directo (WhatsApp / Estados / Redes)"}
+            </button>
 
-          <a
-            href={fbHref}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="inline-flex h-11 items-center justify-center gap-2 rounded-full bg-[#1877F2] px-4 text-xs font-bold text-white shadow-xs transition hover:bg-[#1465CE]"
-          >
-            <FacebookIcon className="h-4 w-4" />
-            Compartir en Facebook
-          </a>
-        </div>
+            <div className="grid grid-cols-2 gap-2">
+              <a
+                href={waHref}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex h-10 items-center justify-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50/80 px-3 text-xs font-bold text-emerald-800 transition hover:bg-emerald-100"
+              >
+                <WhatsAppIcon className="h-3.5 w-3.5" />
+                Solo enlace WA
+              </a>
+
+              <a
+                href={fbHref}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex h-10 items-center justify-center gap-1.5 rounded-full bg-[#1877F2] px-3 text-xs font-bold text-white shadow-xs transition hover:bg-[#1465CE]"
+              >
+                <FacebookIcon className="h-3.5 w-3.5" />
+                Facebook
+              </a>
+            </div>
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+            <a
+              href={waHref}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex h-11 items-center justify-center gap-2 rounded-full bg-[#25D366] px-4 text-xs font-bold text-white shadow-xs transition hover:bg-[#1FB858]"
+            >
+              <WhatsAppIcon className="h-4 w-4" />
+              Compartir por WhatsApp
+            </a>
+
+            <a
+              href={fbHref}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex h-11 items-center justify-center gap-2 rounded-full bg-[#1877F2] px-4 text-xs font-bold text-white shadow-xs transition hover:bg-[#1465CE]"
+            >
+              <FacebookIcon className="h-4 w-4" />
+              Compartir en Facebook
+            </a>
+          </div>
+        )}
 
         <div className="rounded-2xl border border-zinc-200 bg-white p-3">
           <p className="text-[11px] font-bold uppercase tracking-wider text-zinc-500">
@@ -233,7 +379,9 @@ export function ShareModal({
           <div className="mt-2.5 flex flex-wrap items-center gap-2">
             <button
               type="button"
-              onClick={() => void copyValue(url, "url", "Enlace copiado al portapapeles")}
+              onClick={() =>
+                void copyValue(url, "url", "Enlace copiado al portapapeles")
+              }
               className="inline-flex h-8.5 items-center gap-1.5 rounded-full bg-zinc-950 px-3.5 text-xs font-semibold text-white transition hover:bg-[#6018F8]"
             >
               {copiedKey === "url" ? (
@@ -263,7 +411,18 @@ export function ShareModal({
               Copiar texto + enlace
             </button>
 
-            {canNativeShare && (
+            {isReady && (
+              <button
+                type="button"
+                onClick={handleDownloadImage}
+                className="inline-flex h-8.5 items-center gap-1.5 rounded-full border border-zinc-200 bg-white px-3 text-xs font-semibold text-zinc-800 transition hover:border-violet-300 hover:bg-violet-50 hover:text-violet-800"
+              >
+                <Download className="h-3.5 w-3.5" />
+                Descargar imagen
+              </button>
+            )}
+
+            {canNativeShare && !canShareFiles && (
               <button
                 type="button"
                 onClick={() => void handleNativeShare()}

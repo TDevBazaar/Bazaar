@@ -831,9 +831,10 @@ export function ProductDetailClient({
                 <button
                   type="button"
                   onClick={() => setShareOpen(true)}
-                  className="inline-flex h-9 items-center gap-1 rounded-full border border-zinc-200 bg-white px-3 text-xs font-semibold text-zinc-600 transition hover:bg-zinc-100"
+                  className="inline-flex h-9 items-center gap-1.5 rounded-full bg-[#6018F8] px-3.5 text-xs font-semibold text-white shadow-2xs transition hover:bg-[#5010E8]"
                 >
-                  Más opciones
+                  <Share2 className="h-3.5 w-3.5" />
+                  Enviar con imagen
                 </button>
               </div>
             </div>
