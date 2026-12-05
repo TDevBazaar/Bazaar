@@ -2,6 +2,7 @@ import { Suspense } from "react";
 import type { Metadata, Viewport } from "next";
 import { Plus_Jakarta_Sans, Space_Grotesk } from "next/font/google";
 import { Toaster } from "sonner";
+import { AppLaunchSplash } from "@/components/brand/AppLaunchSplash";
 import { ReferralCapture } from "@/components/store/ReferralCapture";
 import { siteConfig } from "@/data/site";
 import { buildLocalBusinessJsonLd, buildWebSiteJsonLd } from "@/lib/seo";
@@ -30,6 +31,11 @@ export const viewport: Viewport = {
 export const metadata: Metadata = {
   metadataBase: new URL(siteConfig.siteUrl),
   applicationName: siteConfig.name,
+  appleWebApp: {
+    capable: true,
+    title: siteConfig.name,
+    statusBarStyle: "default",
+  },
   category: "technology",
   title: {
     default: `${siteConfig.name} | ${siteConfig.tagline}`,
@@ -108,12 +114,18 @@ export default function RootLayout({
   const localBusinessJsonLd = buildLocalBusinessJsonLd();
   const webSiteJsonLd = buildWebSiteJsonLd();
 
+  const splashBootstrapScript =
+    "(function(){try{if(window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches)return;if(/bot|crawler|spider|lighthouse|pagespeed|whatsapp|facebookexternalhit|twitterbot|telegrambot/i.test(navigator.userAgent||''))return;var k='deve_launch_splash_seen';var isPwa=Boolean((window.matchMedia&&(window.matchMedia('(display-mode: standalone)').matches||window.matchMedia('(display-mode: fullscreen)').matches))||navigator.standalone);if(isPwa||!sessionStorage.getItem(k)){try{sessionStorage.setItem(k,'1');}catch(e){}document.documentElement.dataset.launchSplash=isPwa?'pwa':'web';window.setTimeout(function(){if(document.documentElement.dataset.launchSplash){delete document.documentElement.dataset.launchSplash;}},2600);}}catch(e){}})();";
+
   return (
     <html
       lang={siteConfig.language}
       className={`${plusJakarta.variable} ${spaceGrotesk.variable}`}
+      suppressHydrationWarning
     >
       <body className="relative min-h-screen bg-white text-zinc-950 antialiased selection:bg-violet-600/20 selection:text-violet-950">
+        <script dangerouslySetInnerHTML={{ __html: splashBootstrapScript }} />
+        <AppLaunchSplash />
         {/* Global architectural grid + soft ambient violet glow across the entire site */}
         <div
           aria-hidden="true"

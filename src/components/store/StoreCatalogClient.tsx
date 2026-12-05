@@ -396,7 +396,7 @@ export function StoreCatalogClient({
       {/* Cabecera editorial de la tienda */}
       <section
         ref={headerCardRef}
-        className="relative overflow-hidden rounded-3xl border border-zinc-200/90 bg-white/90 p-5 shadow-xs backdrop-blur-xs sm:p-7 lg:p-8"
+        className="animate-fade-up relative overflow-hidden rounded-3xl border border-zinc-200/90 bg-white/90 p-5 shadow-xs backdrop-blur-xs sm:p-7 lg:p-8"
       >
         <div
           aria-hidden="true"
