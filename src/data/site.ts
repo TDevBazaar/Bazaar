@@ -28,9 +28,8 @@ export const siteConfig = {
     ],
   },
   social: {
-    facebook: "https://www.facebook.com/profile.php?id=61577291160335",
-    instagram: "https://www.instagram.com/dev.bazaar/",
-    github: "https://github.com/TDevBazaar",
+    facebook: "https://www.facebook.com/profile.php?id=61596905892357",
+    instagram: "https://www.instagram.com/deveblush/",
   },
   androidAppUrl: process.env.NEXT_PUBLIC_ANDROID_APP_URL?.trim() || "",
   storeUrl: process.env.NEXT_PUBLIC_STORE_URL?.trim() || "",

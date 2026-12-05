@@ -42,15 +42,6 @@ export function Footer() {
               >
                 Instagram
               </a>
-              <a
-                href={siteConfig.social.github}
-                target="_blank"
-                rel="noopener noreferrer"
-                aria-label="GitHub de Deve"
-                className="inline-flex h-9 items-center justify-center rounded-xl border border-zinc-300 bg-white px-3.5 text-xs font-semibold text-zinc-800 transition hover:border-violet-400 hover:bg-violet-50 hover:text-violet-800"
-              >
-                GitHub
-              </a>
             </div>
           </div>
 

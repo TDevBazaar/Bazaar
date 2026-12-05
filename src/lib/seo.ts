@@ -115,7 +115,6 @@ export function buildLocalBusinessJsonLd() {
     sameAs: [
       siteConfig.social.facebook,
       siteConfig.social.instagram,
-      siteConfig.social.github,
     ],
   };
 }
